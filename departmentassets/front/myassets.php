@@ -121,8 +121,17 @@ function plugin_departmentassets_cell($column, $asset)
 $availableColumns = PluginDepartmentassetsPreference::getAvailableColumns();
 $defaultColumns = PluginDepartmentassetsPreference::getDefaults();
 $preferenceTable = 'glpi_plugin_departmentassets_preferences';
-$message = '';
 
+// Đọc cấu hình cột riêng của tài khoản hiện tại.
+$columns = $defaultColumns;
+
+if ($DB->tableExists($preferenceTable)) {
+    $columns = PluginDepartmentassetsPreference::getForUser(
+        Session::getLoginUserID()
+    );
+}
+
+$message = '';
 /*
  * Lưu cấu hình cột của tài khoản hiện tại.
  */
@@ -211,11 +220,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_columns'])) {
     }
 }
 
-
-
-if (empty($columns)) {
-    $columns = $defaultColumns;
-}
 
 /*
  * Lấy dữ liệu tài sản.
