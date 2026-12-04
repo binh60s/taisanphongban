@@ -151,6 +151,41 @@ class PluginDepartmentassetsAsset
     }
 
     /**
+     * Lấy Entity của người sử dụng tài sản.
+     */
+    private static function getUserDepartmentEntityId($users_id)
+    {
+        static $cache = [];
+    
+        $users_id = (int) $users_id;
+    
+        if ($users_id <= 0) {
+            return 0;
+        }
+    
+        if (array_key_exists($users_id, $cache)) {
+            return $cache[$users_id];
+        }
+
+        global $DB;
+
+        $iterator = $DB->request([
+            'SELECT' => ['entities_id'],
+            'FROM'   => 'glpi_users',
+            'WHERE'  => ['id' => $users_id],
+            'LIMIT'  => 1,
+        ]);
+
+        $row = $iterator->current();
+
+        $cache[$users_id] = $row
+            ? (int) ($row['entities_id'] ?? 0)
+            : 0;
+
+        return $cache[$users_id];
+    }
+
+    /**
      * Đọc tài sản thuộc các Entity mà người dùng được phép truy cập.
      */
     private static function getRowsForItemtype($itemtype)
@@ -208,6 +243,8 @@ class PluginDepartmentassetsAsset
                 'entities_id' => (int) ($row['entities_id'] ?? 0),
                 'locations_id' => (int) ($row['locations_id'] ?? 0),
                 'users_id' => (int) ($row['users_id'] ?? 0),
+                'user_department_id' => self::getUserDepartmentEntityId(
+                    (int) ($row['users_id'] ?? 0)),
                 'groups_id' => (int) ($row['groups_id'] ?? 0),
                 'users_id_tech' => (int) ($row['users_id_tech'] ?? 0),
                 'groups_id_tech' => (int) ($row['groups_id_tech'] ?? 0),
