@@ -72,11 +72,6 @@ function plugin_departmentassets_itemtype_name($itemtype)
 
 function plugin_departmentassets_cell($column, $asset)
 {
-    $isSupply = in_array(
-        $asset['itemtype'],
-        ['CartridgeItem', 'ConsumableItem'],
-        true
-    );
 
     switch ($column) {
         case 'itemtype':
@@ -91,12 +86,6 @@ function plugin_departmentassets_cell($column, $asset)
         case 'otherserial':
             return $asset['otherserial'];
 
-        case 'ref':
-            return $isSupply ? $asset['ref'] : '';
-
-        case 'entered_quantity':
-            return $isSupply ? (int) $asset['entered_quantity'] : '';
-
         case 'locations_id':
             return plugin_departmentassets_dropdown(
                 'glpi_locations',
@@ -105,6 +94,12 @@ function plugin_departmentassets_cell($column, $asset)
 
         case 'users_id':
             return plugin_departmentassets_username($asset['users_id']);
+
+        case 'user_department':
+            return plugin_departmentassets_dropdown(
+                'glpi_entities',
+                $asset['user_department_id']
+            );
 
         case 'groups_id':
             return plugin_departmentassets_dropdown(
