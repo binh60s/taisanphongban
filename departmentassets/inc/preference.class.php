@@ -4,33 +4,31 @@ class PluginDepartmentassetsPreference
 {
     public static function getAvailableColumns()
     {
-        return [
-            'itemtype'          => 'Loại tài sản',
-            'name'              => 'Tên tài sản',
-            'serial'            => 'Số sê-ri',
-            'otherserial'       => 'Mã quản lý',
-            'ref'               => 'Mã danh mục',
-            'entered_quantity'  => 'Số lượng đã nhập',
-            'locations_id'       => 'Vị trí',
-            'users_id'          => 'Người sử dụng',
-            'groups_id'         => 'Nhóm',
-            'states_id'         => 'Tình trạng',
-        ];
+  	return [
+   	     'itemtype'          => 'Loại tài sản',
+   	     'name'              => 'Tên tài sản',
+   	     'serial'            => 'Số sê-ri',
+   	     'otherserial'       => 'Mã quản lý',
+   	     'locations_id'      => 'Vị trí',
+   	     'users_id'          => 'Người sử dụng',
+   	     'user_department'   => 'Phòng ban người sử dụng',
+   	     'groups_id'         => 'Nhóm',
+   	     'states_id'         => 'Tình trạng',
+    	];
     }
 
     public static function getDefaults()
     {
         return [
-            'itemtype',
-            'name',
-            'serial',
-            'otherserial',
-            'ref',
-            'entered_quantity',
-            'locations_id',
-            'users_id',
-            'groups_id',
-            'states_id',
+   	     'itemtype',
+   	     'name',
+   	     'serial',
+   	     'otherserial',
+   	     'locations_id',
+   	     'users_id',
+   	     'user_department',
+   	     'groups_id',
+   	     'states_id',
         ];
     }
 
