@@ -72,11 +72,6 @@ function plugin_departmentassets_itemtype_name($itemtype)
 
 function plugin_departmentassets_cell($column, $asset)
 {
-    $isSupply = in_array(
-        $asset['itemtype'],
-        ['CartridgeItem', 'ConsumableItem'],
-        true
-    );
 
     switch ($column) {
         case 'itemtype':
@@ -91,12 +86,6 @@ function plugin_departmentassets_cell($column, $asset)
         case 'otherserial':
             return $asset['otherserial'];
 
-        case 'ref':
-            return $isSupply ? $asset['ref'] : '';
-
-        case 'entered_quantity':
-            return $isSupply ? (int) $asset['entered_quantity'] : '';
-
         case 'locations_id':
             return plugin_departmentassets_dropdown(
                 'glpi_locations',
@@ -105,6 +94,12 @@ function plugin_departmentassets_cell($column, $asset)
 
         case 'users_id':
             return plugin_departmentassets_username($asset['users_id']);
+
+        case 'user_department':
+            return plugin_departmentassets_dropdown(
+                'glpi_entities',
+                $asset['user_department_id']
+            );
 
         case 'groups_id':
             return plugin_departmentassets_dropdown(
@@ -126,8 +121,17 @@ function plugin_departmentassets_cell($column, $asset)
 $availableColumns = PluginDepartmentassetsPreference::getAvailableColumns();
 $defaultColumns = PluginDepartmentassetsPreference::getDefaults();
 $preferenceTable = 'glpi_plugin_departmentassets_preferences';
-$message = '';
 
+// Đọc cấu hình cột riêng của tài khoản hiện tại.
+$columns = $defaultColumns;
+
+if ($DB->tableExists($preferenceTable)) {
+    $columns = PluginDepartmentassetsPreference::getForUser(
+        Session::getLoginUserID()
+    );
+}
+
+$message = '';
 /*
  * Lưu cấu hình cột của tài khoản hiện tại.
  */
@@ -217,17 +221,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_columns'])) {
 }
 
 
-
-if (empty($columns)) {
-    $columns = $defaultColumns;
-}
-
 /*
  * Lấy dữ liệu tài sản.
  */
 $assets = PluginDepartmentassetsAsset::getAssets();
 
-Html::header('Tài sản phòng ban');
+Html::header(
+    'Tài sản phòng ban',
+    $_SERVER['PHP_SELF'],
+    'tools',
+    'plugindepartmentassetsmenu'
+);
 
 echo "<div class='container-fluid' style='padding-left: 24px;'>";
 echo "<div class='page-header mb-3'>";
@@ -325,18 +329,45 @@ echo "</div>";
 /*
  * Danh sách tài sản.
  */
+
 echo "<div class='mb-3' style='padding-left: 24px;'>";
-echo "<strong>Tổng số bản ghi: " . count($assets) . "</strong>";
+echo "<strong id='departmentassets-count'>Tổng số bản ghi: "
+    . count($assets) . "</strong>";
 echo "</div>";
 
 echo "<div class='table-responsive' style='padding-left: 24px;'>";
-echo "<table class='table table-hover table-striped table-bordered'>";
+echo "<table id='departmentassets-table' class='table table-hover table-striped table-bordered'>";
+
+// Tiêu đề cột
 echo "<thead><tr>";
 
-foreach ($columns as $column) {
-    echo "<th>" . plugin_departmentassets_escape(
-        $availableColumns[$column]
-    ) . "</th>";
+foreach ($columns as $index => $column) {
+    echo "<th data-sort-index='" . (int) $index . "' "
+        . "style='cursor:pointer; white-space:nowrap;'>";
+
+    echo plugin_departmentassets_escape($availableColumns[$column]);
+
+    echo " <span class='sort-indicator' style='font-size:11px;'>↕</span>";
+    echo "</th>";
+}
+
+echo "</tr>";
+
+// Hàng lọc
+echo "<tr class='departmentassets-filter-row'>";
+
+foreach ($columns as $index => $column) {
+    echo "<th>";
+
+    echo "<input type='search' "
+        . "class='form-control form-control-sm' "
+        . "data-filter-index='" . (int) $index . "' "
+        . "placeholder='Lọc...' "
+        . "aria-label='Lọc "
+        . plugin_departmentassets_escape($availableColumns[$column])
+        . "'>";
+
+    echo "</th>";
 }
 
 echo "</tr></thead><tbody>";
@@ -347,11 +378,10 @@ if (empty($assets)) {
     echo "</td></tr>";
 } else {
     foreach ($assets as $asset) {
-        echo "<tr>";
+        echo "<tr data-asset-row='1'>";
 
         foreach ($columns as $column) {
             $value = plugin_departmentassets_cell($column, $asset);
-
             echo "<td>" . plugin_departmentassets_escape($value) . "</td>";
         }
 
@@ -361,6 +391,143 @@ if (empty($assets)) {
 
 echo "</tbody></table>";
 echo "</div>";
-echo "</div>";
+
+// JavaScript sắp xếp và lọc
+echo <<<'HTML'
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const table = document.getElementById('departmentassets-table');
+
+    if (!table) {
+        return;
+    }
+
+    const tbody = table.querySelector('tbody');
+    const headers = Array.from(
+        table.querySelectorAll('thead tr:first-child th')
+    );
+    const filters = Array.from(
+        table.querySelectorAll('[data-filter-index]')
+    );
+    const countElement = document.getElementById('departmentassets-count');
+
+    const rows = Array.from(
+        tbody.querySelectorAll('tr[data-asset-row="1"]')
+    );
+
+    // Lọc dữ liệu theo tất cả các ô nhập
+    function applyFilters() {
+        let visibleCount = 0;
+
+        rows.forEach(function (row) {
+            const cells = row.querySelectorAll('td');
+            let matches = true;
+
+            filters.forEach(function (input) {
+                const index = Number(input.dataset.filterIndex);
+                const keyword = input.value.trim().toLocaleLowerCase('vi-VN');
+
+                if (!keyword || !cells[index]) {
+                    return;
+                }
+
+                const cellText = cells[index].textContent
+                    .trim()
+                    .toLocaleLowerCase('vi-VN');
+
+                if (!cellText.includes(keyword)) {
+                    matches = false;
+                }
+            });
+
+            row.hidden = !matches;
+
+            if (matches) {
+                visibleCount++;
+            }
+        });
+
+        countElement.textContent =
+            'Đang hiển thị ' + visibleCount + ' / ' +
+            rows.length + ' bản ghi';
+
+        let noResultsRow = tbody.querySelector(
+            'tr[data-no-results="1"]'
+        );
+
+        if (visibleCount === 0 && rows.length > 0) {
+            if (!noResultsRow) {
+                noResultsRow = document.createElement('tr');
+                noResultsRow.dataset.noResults = '1';
+
+                const cell = document.createElement('td');
+                cell.colSpan = headers.length;
+                cell.textContent = 'Không tìm thấy tài sản phù hợp.';
+
+                noResultsRow.appendChild(cell);
+                tbody.appendChild(noResultsRow);
+            }
+        } else if (noResultsRow) {
+            noResultsRow.remove();
+        }
+    }
+
+    // Gắn sự kiện lọc
+    filters.forEach(function (input) {
+        input.addEventListener('input', applyFilters);
+    });
+
+    // Gắn sự kiện sắp xếp
+    headers.forEach(function (header) {
+        header.addEventListener('click', function () {
+            const index = Number(header.dataset.sortIndex);
+
+            const direction =
+                header.dataset.sortDirection === 'asc' ? 'desc' : 'asc';
+
+            headers.forEach(function (item) {
+                item.dataset.sortDirection = '';
+
+                const indicator = item.querySelector('.sort-indicator');
+                if (indicator) {
+                    indicator.textContent = '↕';
+                }
+            });
+
+            header.dataset.sortDirection = direction;
+
+            const indicator = header.querySelector('.sort-indicator');
+            if (indicator) {
+                indicator.textContent = direction === 'asc' ? '↑' : '↓';
+            }
+
+            rows.sort(function (a, b) {
+                const aText = a.cells[index].textContent.trim();
+                const bText = b.cells[index].textContent.trim();
+
+                const result = aText.localeCompare(
+                    bText,
+                    'vi',
+                    {
+                        numeric: true,
+                        sensitivity: 'base'
+                    }
+                );
+
+                return direction === 'asc' ? result : -result;
+            });
+
+            rows.forEach(function (row) {
+                tbody.appendChild(row);
+            });
+
+            applyFilters();
+        });
+    });
+
+    applyFilters();
+});
+</script>
+HTML;
 
 Html::footer();
