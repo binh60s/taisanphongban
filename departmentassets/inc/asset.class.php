@@ -10,7 +10,6 @@ class PluginDepartmentassetsAsset
         return [
             'Computer',
             'Monitor',
-            'Software',
             'NetworkEquipment',
             'Peripheral',
             'Printer',
