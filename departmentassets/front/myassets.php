@@ -353,15 +353,23 @@ foreach ($columns as $index => $column) {
 
 echo "</tr>";
 
+
 // Hàng lọc
 echo "<tr class='departmentassets-filter-row'>";
 
 foreach ($columns as $index => $column) {
     echo "<th>";
 
+    $filterMode = in_array(
+        $column,
+        ['itemtype', 'locations_id', 'user_department'],
+        true
+    ) ? 'select' : 'text';
+
     echo "<input type='search' "
         . "class='form-control form-control-sm' "
         . "data-filter-index='" . (int) $index . "' "
+        . "data-filter-mode='" . $filterMode . "' "
         . "placeholder='Lọc...' "
         . "aria-label='Lọc "
         . plugin_departmentassets_escape($availableColumns[$column])
@@ -395,6 +403,7 @@ echo "</div>";
 // JavaScript sắp xếp và lọc
 echo <<<'HTML'
 <script>
+
 document.addEventListener('DOMContentLoaded', function () {
     const table = document.getElementById('departmentassets-table');
 
@@ -403,40 +412,148 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     const tbody = table.querySelector('tbody');
+
     const headers = Array.from(
         table.querySelectorAll('thead tr:first-child th')
     );
-    const filters = Array.from(
-        table.querySelectorAll('[data-filter-index]')
+
+    const countElement = document.getElementById(
+        'departmentassets-count'
     );
-    const countElement = document.getElementById('departmentassets-count');
 
     const rows = Array.from(
         tbody.querySelectorAll('tr[data-asset-row="1"]')
     );
 
-    // Lọc dữ liệu theo tất cả các ô nhập
+    // Chuẩn hóa chữ để so sánh tiếng Việt
+    function normalizeText(value) {
+        return value
+            .trim()
+            .toLocaleLowerCase('vi-VN');
+    }
+
+    // Tạo dropdown từ các giá trị thực tế trong bảng
+    function initializeDropdownFilters() {
+        const filterInputs = Array.from(
+            table.querySelectorAll('[data-filter-mode="select"]')
+        );
+
+        filterInputs.forEach(function (input) {
+            const index = Number(input.dataset.filterIndex);
+
+            const values = new Map();
+
+            rows.forEach(function (row) {
+                const cell = row.cells[index];
+
+                if (!cell) {
+                    return;
+                }
+
+                const value = cell.textContent.trim();
+
+                if (value !== '') {
+                    const key = normalizeText(value);
+
+                    if (!values.has(key)) {
+                        values.set(key, value);
+                    }
+                }
+            });
+
+            const select = document.createElement('select');
+
+            select.className = input.className;
+            select.dataset.filterIndex = input.dataset.filterIndex;
+            select.dataset.filterMode = 'select';
+            select.setAttribute(
+                'aria-label',
+                input.getAttribute('aria-label') || 'Lọc'
+            );
+
+            // Lựa chọn mặc định
+            const allOption = document.createElement('option');
+            allOption.value = '';
+            allOption.textContent = 'Tất cả';
+
+            select.appendChild(allOption);
+
+            // Sắp xếp các giá trị theo tiếng Việt
+            const sortedValues = Array.from(values.values()).sort(
+                function (a, b) {
+                    return a.localeCompare(b, 'vi', {
+                        sensitivity: 'base',
+                        numeric: true
+                    });
+                }
+            );
+
+            sortedValues.forEach(function (value) {
+                const option = document.createElement('option');
+
+                option.value = value;
+                option.textContent = value;
+
+                select.appendChild(option);
+            });
+
+            // Thay ô nhập chữ bằng dropdown
+            input.replaceWith(select);
+        });
+    }
+
+    // Khởi tạo dropdown trước khi lấy danh sách bộ lọc
+    initializeDropdownFilters();
+
+    const filters = Array.from(
+        table.querySelectorAll('[data-filter-index]')
+    );
+
+    // Lọc dữ liệu theo tất cả các điều kiện
     function applyFilters() {
         let visibleCount = 0;
 
         rows.forEach(function (row) {
-            const cells = row.querySelectorAll('td');
             let matches = true;
 
-            filters.forEach(function (input) {
-                const index = Number(input.dataset.filterIndex);
-                const keyword = input.value.trim().toLocaleLowerCase('vi-VN');
-
-                if (!keyword || !cells[index]) {
+            filters.forEach(function (filter) {
+                if (!matches) {
                     return;
                 }
 
-                const cellText = cells[index].textContent
-                    .trim()
-                    .toLocaleLowerCase('vi-VN');
+                const index = Number(filter.dataset.filterIndex);
+                const cell = row.cells[index];
 
-                if (!cellText.includes(keyword)) {
-                    matches = false;
+                if (!cell) {
+                    return;
+                }
+
+                const keyword = filter.value.trim();
+
+                // Không có điều kiện lọc
+                if (keyword === '') {
+                    return;
+                }
+
+                const cellText = cell.textContent.trim();
+
+                if (filter.dataset.filterMode === 'select') {
+                    // Dropdown: so khớp chính xác
+                    if (
+                        normalizeText(cellText) !==
+                        normalizeText(keyword)
+                    ) {
+                        matches = false;
+                    }
+                } else {
+                    // Ô nhập chữ: tìm kiếm một phần nội dung
+                    if (
+                        !normalizeText(cellText).includes(
+                            normalizeText(keyword)
+                        )
+                    ) {
+                        matches = false;
+                    }
                 }
             });
 
@@ -447,10 +564,13 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
 
-        countElement.textContent =
-            'Đang hiển thị ' + visibleCount + ' / ' +
-            rows.length + ' bản ghi';
+        if (countElement) {
+            countElement.textContent =
+                'Đang hiển thị ' + visibleCount + ' / ' +
+                rows.length + ' bản ghi';
+        }
 
+        // Hiển thị thông báo khi không có kết quả
         let noResultsRow = tbody.querySelector(
             'tr[data-no-results="1"]'
         );
@@ -462,7 +582,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
                 const cell = document.createElement('td');
                 cell.colSpan = headers.length;
-                cell.textContent = 'Không tìm thấy tài sản phù hợp.';
+                cell.textContent =
+                    'Không tìm thấy tài sản phù hợp.';
 
                 noResultsRow.appendChild(cell);
                 tbody.appendChild(noResultsRow);
@@ -473,8 +594,12 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // Gắn sự kiện lọc
-    filters.forEach(function (input) {
-        input.addEventListener('input', applyFilters);
+    filters.forEach(function (filter) {
+        if (filter.tagName === 'SELECT') {
+            filter.addEventListener('change', applyFilters);
+        } else {
+            filter.addEventListener('input', applyFilters);
+        }
     });
 
     // Gắn sự kiện sắp xếp
@@ -483,12 +608,17 @@ document.addEventListener('DOMContentLoaded', function () {
             const index = Number(header.dataset.sortIndex);
 
             const direction =
-                header.dataset.sortDirection === 'asc' ? 'desc' : 'asc';
+                header.dataset.sortDirection === 'asc'
+                    ? 'desc'
+                    : 'asc';
 
             headers.forEach(function (item) {
                 item.dataset.sortDirection = '';
 
-                const indicator = item.querySelector('.sort-indicator');
+                const indicator = item.querySelector(
+                    '.sort-indicator'
+                );
+
                 if (indicator) {
                     indicator.textContent = '↕';
                 }
@@ -496,9 +626,13 @@ document.addEventListener('DOMContentLoaded', function () {
 
             header.dataset.sortDirection = direction;
 
-            const indicator = header.querySelector('.sort-indicator');
+            const indicator = header.querySelector(
+                '.sort-indicator'
+            );
+
             if (indicator) {
-                indicator.textContent = direction === 'asc' ? '↑' : '↓';
+                indicator.textContent =
+                    direction === 'asc' ? '↑' : '↓';
             }
 
             rows.sort(function (a, b) {
@@ -525,6 +659,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
+    // Cập nhật trạng thái ban đầu
     applyFilters();
 });
 </script>
