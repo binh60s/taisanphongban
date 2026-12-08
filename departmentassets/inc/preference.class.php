@@ -61,6 +61,40 @@ class PluginDepartmentassetsPreference
         }
 
         $available = self::getAvailableColumns();
+
+        // Nâng cấp cấu hình đã lưu trước đây:
+        // tự bật cột ngày bắt đầu sử dụng cho người dùng hiện hữu
+        // mà không thay đổi các cột hoặc thứ tự họ đã chọn.
+        $needsUpdate = false;
+
+        if (!in_array('use_date', $order, true)) {
+            $order[] = 'use_date';
+            $needsUpdate = true;
+        }
+
+        if (!in_array('use_date', $visible, true)) {
+            $visible[] = 'use_date';
+            $needsUpdate = true;
+        }
+
+        if ($needsUpdate) {
+            $DB->update(
+                'glpi_plugin_departmentassets_preferences',
+                [
+                    'columns_order'   => json_encode(
+                        $order,
+                        JSON_UNESCAPED_UNICODE
+                    ),
+                    'columns_visible' => json_encode(
+                        $visible,
+                        JSON_UNESCAPED_UNICODE
+                    ),
+                    'date_mod' => date('Y-m-d H:i:s'),
+                ],
+                ['users_id' => (int) $users_id]
+            );
+        }
+
         $result = [];
 
         foreach ($order as $column) {
