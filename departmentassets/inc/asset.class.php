@@ -1,0 +1,256 @@
+<?php
+
+class PluginDepartmentassetsAsset
+{
+    /**
+     * Các loại tài sản GLPI Core được đưa vào danh sách.
+     */
+    private static function getCoreItemtypes()
+    {
+        return [
+            'Computer',
+            'Monitor',
+            'Software',
+            'NetworkEquipment',
+            'Peripheral',
+            'Printer',
+            'CartridgeItem',
+            'ConsumableItem',
+            'Phone',
+            'Rack',
+            'Enclosure',
+            'PDU',
+            'PassiveDCEquipment',
+            'Unmanaged',
+            'Cable',
+            'SoftwareLicense',
+            'Certificate',
+            'Appliance',
+        ];
+    }
+
+    /**
+     * Lấy thêm các Itemtype Generic Objects đang được kích hoạt.
+     */
+    private static function getGenericObjectItemtypes()
+    {
+        global $DB;
+
+        $itemtypes = [];
+
+        if (!$DB->tableExists('glpi_plugin_genericobject_types')) {
+            return $itemtypes;
+        }
+
+        $iterator = $DB->request([
+            'SELECT' => ['itemtype'],
+            'FROM'   => 'glpi_plugin_genericobject_types',
+            'WHERE'  => ['is_active' => 1],
+        ]);
+
+        foreach ($iterator as $row) {
+            if (!empty($row['itemtype'])) {
+                $itemtypes[] = $row['itemtype'];
+            }
+        }
+
+        return $itemtypes;
+    }
+
+    /**
+     * Lấy bảng dữ liệu tương ứng với Itemtype.
+     */
+    private static function getTableForItemtype($itemtype)
+    {
+        if (!class_exists($itemtype)) {
+            return null;
+        }
+
+        $item = getItemForItemtype($itemtype);
+
+        if (!$item || !method_exists($item, 'getTable')) {
+            return null;
+        }
+
+        $table = $item->getTable();
+
+        if (!$table || !preg_match('/^[a-zA-Z0-9_]+$/', $table)) {
+            return null;
+        }
+
+        return $table;
+    }
+
+    /**
+     * Lấy danh sách trường có thể hiển thị.
+     */
+    private static function getAvailableFields($table)
+    {
+        global $DB;
+
+        $candidates = [
+            'id',
+            'name',
+            'serial',
+            'otherserial',
+            'entities_id',
+            'locations_id',
+            'users_id',
+            'groups_id',
+            'users_id_tech',
+            'groups_id_tech',
+            'states_id',
+            'date_mod',
+            'date_creation',
+            'date_expiration',
+            'ref',
+            'is_deleted',
+            'is_template',
+        ];
+
+        $fields = [];
+
+        foreach ($candidates as $field) {
+            if ($DB->fieldExists($table, $field)) {
+                $fields[] = $field;
+            }
+        }
+
+        return $fields;
+    }
+
+    /**
+     * Đếm số bản ghi vật tư đã nhập theo danh mục và Entity.
+     * Không phân biệt vật tư đang có hay đã cấp phát.
+     */
+    private static function getEnteredQuantity($itemtype, $id, $entities_id)
+    {
+        if ($itemtype === 'CartridgeItem') {
+            $table = 'glpi_cartridges';
+            $foreignKey = 'cartridgeitems_id';
+        } elseif ($itemtype === 'ConsumableItem') {
+            $table = 'glpi_consumables';
+            $foreignKey = 'consumableitems_id';
+        } else {
+            return null;
+        }
+
+        global $DB;
+
+        if (!$DB->tableExists($table)) {
+            return 0;
+        }
+
+        return countElementsInTable(
+            [$table],
+            [
+                $table . '.' . $foreignKey => $id,
+                $table . '.entities_id'   => $entities_id,
+            ]
+        );
+    }
+
+    /**
+     * Đọc tài sản thuộc các Entity mà người dùng được phép truy cập.
+     */
+    private static function getRowsForItemtype($itemtype)
+    {
+        global $DB;
+
+        $table = self::getTableForItemtype($itemtype);
+
+        if (!$table || !$DB->tableExists($table)) {
+            return [];
+        }
+
+        if (!$DB->fieldExists($table, 'entities_id')) {
+            return [];
+        }
+
+        $fields = self::getAvailableFields($table);
+
+        if (!in_array('id', $fields, true)
+            || !in_array('name', $fields, true)) {
+            return [];
+        }
+
+        $where = getEntitiesRestrictCriteria($table);
+
+        if (!is_array($where)) {
+            return [];
+        }
+
+        if ($DB->fieldExists($table, 'is_deleted')) {
+            $where['is_deleted'] = 0;
+        }
+
+        if ($DB->fieldExists($table, 'is_template')) {
+            $where['is_template'] = 0;
+        }
+
+        $iterator = $DB->request([
+            'SELECT' => $fields,
+            'FROM'   => $table,
+            'WHERE'  => $where,
+            'ORDER'  => 'name ASC',
+        ]);
+
+        $rows = [];
+
+        foreach ($iterator as $row) {
+            $rows[] = [
+                'itemtype' => $itemtype,
+                'table'    => $table,
+                'id'       => (int) $row['id'],
+                'name'     => $row['name'] ?? '',
+                'serial'   => $row['serial'] ?? '',
+                'otherserial' => $row['otherserial'] ?? '',
+                'entities_id' => (int) ($row['entities_id'] ?? 0),
+                'locations_id' => (int) ($row['locations_id'] ?? 0),
+                'users_id' => (int) ($row['users_id'] ?? 0),
+                'groups_id' => (int) ($row['groups_id'] ?? 0),
+                'users_id_tech' => (int) ($row['users_id_tech'] ?? 0),
+                'groups_id_tech' => (int) ($row['groups_id_tech'] ?? 0),
+                'states_id' => (int) ($row['states_id'] ?? 0),
+                'date_mod' => $row['date_mod'] ?? null,
+                'date_creation' => $row['date_creation'] ?? null,
+                'date_expiration' => $row['date_expiration'] ?? null,
+                'ref' => $row['ref'] ?? '',
+                'entered_quantity' => self::getEnteredQuantity(
+                    $itemtype,
+                    (int) $row['id'],
+                    (int) $row['entities_id']
+                ),
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Lấy toàn bộ tài sản Core và Generic Objects.
+     */
+    public static function getAssets()
+    {
+        $itemtypes = array_unique(array_merge(
+            self::getCoreItemtypes(),
+            self::getGenericObjectItemtypes()
+        ));
+
+        $assets = [];
+
+        foreach ($itemtypes as $itemtype) {
+            $rows = self::getRowsForItemtype($itemtype);
+
+            foreach ($rows as $row) {
+                $assets[] = $row;
+            }
+        }
+
+        usort($assets, function ($a, $b) {
+            return strcasecmp($a['name'], $b['name']);
+        });
+
+        return $assets;
+    }
+}
