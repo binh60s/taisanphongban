@@ -211,6 +211,7 @@ class PluginDepartmentassetsAsset
                 'users_id_tech' => (int) ($row['users_id_tech'] ?? 0),
                 'groups_id_tech' => (int) ($row['groups_id_tech'] ?? 0),
                 'states_id' => (int) ($row['states_id'] ?? 0),
+                'use_date' => null,
                 'date_mod' => $row['date_mod'] ?? null,
                 'date_creation' => $row['date_creation'] ?? null,
                 'date_expiration' => $row['date_expiration'] ?? null,
@@ -221,6 +222,32 @@ class PluginDepartmentassetsAsset
                     (int) $row['entities_id']
                 ),
             ];
+        }
+
+        // Đọc ngày bắt đầu sử dụng từ hồ sơ tài chính GLPI.
+        // Truy vấn theo từng Itemtype để không ghép nhầm tài sản cùng ID
+        // giữa các bảng khác nhau.
+        if (!empty($rows) && $DB->tableExists('glpi_infocoms')) {
+            $assetIds = array_column($rows, 'id');
+            $useDates = [];
+
+            $infocomIterator = $DB->request([
+                'SELECT' => ['items_id', 'use_date'],
+                'FROM'   => 'glpi_infocoms',
+                'WHERE'  => [
+                    'itemtype' => $itemtype,
+                    'items_id' => $assetIds,
+                ],
+            ]);
+
+            foreach ($infocomIterator as $infocom) {
+                $useDates[(int) $infocom['items_id']] = $infocom['use_date'] ?? null;
+            }
+
+            foreach ($rows as &$assetRow) {
+                $assetRow['use_date'] = $useDates[$assetRow['id']] ?? null;
+            }
+            unset($assetRow);
         }
 
         return $rows;
