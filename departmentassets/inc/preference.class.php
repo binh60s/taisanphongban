@@ -14,6 +14,7 @@ class PluginDepartmentassetsPreference
    	     'user_department'   => 'Phòng ban người sử dụng',
    	     'groups_id'         => 'Nhóm',
    	     'states_id'         => 'Tình trạng',
+   	     'use_date'           => 'Ngày bắt đầu đưa vào sử dụng',
     	];
     }
 
@@ -29,6 +30,7 @@ class PluginDepartmentassetsPreference
    	     'user_department',
    	     'groups_id',
    	     'states_id',
+   	     'use_date',
         ];
     }
 
