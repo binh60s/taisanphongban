@@ -132,7 +132,7 @@ foreach ([
     ['Đã kiểm', $totalChecked],
     ['Sai lệch / không tìm thấy', $totalExceptions],
 ] as $metric) {
-    echo "<div class='col-6 col-xl-3'><div class='card h-100'><div class='card-body'><div class='text-muted small'>" . plugin_departmentassets_detail_escape($metric[0]) . "</div><div class='fs-4 fw-semibold'>" . (int) $metric[1] . "</div></div></div></div>";
+    echo "<div class='card h-100' style='min-width:0;'><div class='card-body'><div class='text-muted small'>" . plugin_departmentassets_detail_escape($metric[0]) . "</div><div class='fs-4 fw-semibold'>" . (int) $metric[1] . "</div></div></div>";
 }
 echo "</div>";
 
