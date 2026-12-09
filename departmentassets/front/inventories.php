@@ -120,7 +120,7 @@ foreach ($iterator as $row) {
     $entityName = Dropdown::getDropdownName('glpi_entities', (int) $row['entities_id']);
     $labels = ['draft' => 'Nháp', 'open' => 'Đang kiểm kê', 'locked' => 'Đã khóa', 'closed' => 'Đã đóng'];
     echo "<tr><td>" . plugin_departmentassets_inventory_escape($row['code']) . "</td>";
-    echo "<td><strong>" . plugin_departmentassets_inventory_escape($row['name']) . "</strong></td>";
+    echo "<td><a href='inventory.php?id=" . (int) $row['id'] . "'><strong>" . plugin_departmentassets_inventory_escape($row['name']) . "</strong></a></td>";
     echo "<td>" . plugin_departmentassets_inventory_escape($entityName) . "</td>";
     echo "<td>" . plugin_departmentassets_inventory_escape($labels[$row['status']] ?? $row['status']) . "</td>";
     echo "<td>" . plugin_departmentassets_inventory_escape($row['snapshot_at'] ?: '—') . "</td><td class='text-nowrap'>";
