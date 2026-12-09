@@ -117,27 +117,27 @@ echo "<a class='btn btn-secondary' href='inventories.php'>Quay lại danh sách 
 
 echo "<div class='card mb-3'><div class='card-body'>";
 echo "<h4 class='mb-3'>" . plugin_departmentassets_detail_escape($inventory['name']) . "</h4>";
-echo "<div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;align-items:start;'>";
-echo "<div style='min-width:0;overflow-wrap:anywhere;'><div class='text-muted small'>Entity quản lý</div><strong>" . plugin_departmentassets_detail_escape($entityName) . "</strong></div>";
-echo "<div style='min-width:0;overflow-wrap:anywhere;'><div class='text-muted small'>Trạng thái</div><strong>" . plugin_departmentassets_detail_escape($statusLabels[$inventory['status']] ?? $inventory['status']) . "</strong></div>";
-echo "<div style='min-width:0;overflow-wrap:anywhere;'><div class='text-muted small'>Số Sheet hiển thị</div><strong>" . count($sheetRows) . "</strong></div>";
-echo "<div style='min-width:0;overflow-wrap:anywhere;'><div class='text-muted small'>Tổng tài sản</div><strong>" . $totalAssets . "</strong></div>";
-echo "<div style='min-width:0;overflow-wrap:anywhere;'><div class='text-muted small'>Thời điểm snapshot</div><strong>" . plugin_departmentassets_detail_escape($inventory['snapshot_at'] ?: '—') . "</strong></div>";
+echo "<div style='display:flex;flex-wrap:wrap;gap:1rem;align-items:stretch;'>";
+echo "<div style='flex:1 1 220px;min-width:220px;overflow-wrap:anywhere;'><div class='text-muted small'>Entity quản lý</div><strong>" . plugin_departmentassets_detail_escape($entityName) . "</strong></div>";
+echo "<div style='flex:1 1 220px;min-width:220px;overflow-wrap:anywhere;'><div class='text-muted small'>Trạng thái</div><strong>" . plugin_departmentassets_detail_escape($statusLabels[$inventory['status']] ?? $inventory['status']) . "</strong></div>";
+echo "<div style='flex:1 1 220px;min-width:220px;overflow-wrap:anywhere;'><div class='text-muted small'>Số Sheet hiển thị</div><strong>" . count($sheetRows) . "</strong></div>";
+echo "<div style='flex:1 1 220px;min-width:220px;overflow-wrap:anywhere;'><div class='text-muted small'>Tổng tài sản</div><strong>" . $totalAssets . "</strong></div>";
+echo "<div style='flex:1 1 220px;min-width:220px;overflow-wrap:anywhere;'><div class='text-muted small'>Thời điểm snapshot</div><strong>" . plugin_departmentassets_detail_escape($inventory['snapshot_at'] ?: '—') . "</strong></div>";
 echo "</div></div></div>";
 
-echo "<div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;margin-bottom:1rem;'>";
+echo "<div style='display:flex;flex-wrap:wrap;gap:1rem;margin-bottom:1rem;'>";
 foreach ([
     ['Tổng tài sản', $totalAssets],
     ['Chưa kiểm', $totalPending],
     ['Đã kiểm', $totalChecked],
     ['Sai lệch / không tìm thấy', $totalExceptions],
 ] as $metric) {
-    echo "<div class='card h-100' style='min-width:0;'><div class='card-body'><div class='text-muted small'>" . plugin_departmentassets_detail_escape($metric[0]) . "</div><div class='fs-4 fw-semibold'>" . (int) $metric[1] . "</div></div></div>";
+    echo "<div class='card h-100' style='flex:1 1 220px;min-width:220px;'><div class='card-body'><div class='text-muted small'>" . plugin_departmentassets_detail_escape($metric[0]) . "</div><div class='fs-4 fw-semibold'>" . (int) $metric[1] . "</div></div></div>";
 }
 echo "</div>";
 
 echo "<div class='card'><div class='card-header d-flex align-items-center justify-content-between'><strong>Danh sách Sheet theo Entity</strong><span class='text-muted small'>" . count($sheetRows) . " Sheet</span></div>";
-echo "<div class='table-responsive'><table class='table table-hover table-striped mb-0'>";
+echo "<div class='table-responsive'><table class='table table-hover table-striped mb-0' style='min-width:1050px;'>";
 echo "<thead><tr><th>Sheet</th><th>Entity</th><th class='text-end'>Tài sản</th><th class='text-end'>Chưa kiểm</th><th class='text-end'>Đã kiểm</th><th class='text-end'>Sai lệch</th><th>Trạng thái</th><th></th></tr></thead><tbody>";
 if (!$sheetRows) {
     echo "<tr><td colspan='8' class='text-center text-muted py-4'>Không có Sheet trong phạm vi Entity được phép truy cập.</td></tr>";
