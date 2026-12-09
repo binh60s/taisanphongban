@@ -12,18 +12,6 @@ function plugin_departmentassets_detail_escape($value)
     return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-function plugin_departmentassets_detail_status($status)
-{
-    $labels = [
-        'pending' => 'Chưa kiểm',
-        'checked' => 'Đã kiểm',
-        'found' => 'Đã tìm thấy',
-        'missing' => 'Không tìm thấy',
-        'discrepancy' => 'Sai lệch',
-    ];
-    return $labels[$status] ?? $status;
-}
-
 $inventoryId = (int) ($_GET['id'] ?? 0);
 $inventoryScope = getEntitiesRestrictCriteria('glpi_plugin_departmentassets_inventories');
 $inventoryScope['id'] = $inventoryId;
@@ -54,9 +42,8 @@ foreach ($DB->request([
         continue;
     }
     $sheet['assets'] = 0;
-    $sheet['pending'] = 0;
-    $sheet['checked'] = 0;
-    $sheet['exceptions'] = 0;
+    $sheet['present'] = 0;
+    $sheet['absent'] = 0;
     $sheetRows[(int) $sheet['id']] = $sheet;
 }
 
@@ -72,11 +59,12 @@ if ($sheetRows) {
         $sheetId = (int) $assetRow['sheets_id'];
         $assetIds[(int) $assetRow['id']] = $sheetId;
         $sheetRows[$sheetId]['assets']++;
+        $sheetRows[$sheetId]['absent']++;
     }
 
     if ($assetIds) {
         foreach ($DB->request([
-            'SELECT' => ['inventory_assets_id', 'result_status'],
+            'SELECT' => ['inventory_assets_id', 'is_present'],
             'FROM' => 'glpi_plugin_departmentassets_inventory_results',
             'WHERE' => ['inventory_assets_id' => array_keys($assetIds)],
         ]) as $result) {
@@ -84,26 +72,21 @@ if ($sheetRows) {
             if (!$sheetId || !isset($sheetRows[$sheetId])) {
                 continue;
             }
-            $status = (string) $result['result_status'];
-            if ($status === 'pending') {
-                $sheetRows[$sheetId]['pending']++;
-            } elseif (in_array($status, ['missing', 'discrepancy'], true)) {
-                $sheetRows[$sheetId]['exceptions']++;
+            if ((int) $result['is_present'] === 1) {
+                $sheetRows[$sheetId]['present']++;
             } else {
-                $sheetRows[$sheetId]['checked']++;
+                        $sheetRows[$sheetId]['absent']--;
             }
         }
     }
 }
 
 $totalAssets = count($assetIds);
-$totalPending = 0;
-$totalChecked = 0;
-$totalExceptions = 0;
+$totalPresent = 0;
+$totalAbsent = 0;
 foreach ($sheetRows as $sheet) {
-    $totalPending += $sheet['pending'];
-    $totalChecked += $sheet['checked'];
-    $totalExceptions += $sheet['exceptions'];
+    $totalPresent += $sheet['present'];
+    $totalAbsent += $sheet['absent'];
 }
 
 $statusLabels = ['draft' => 'Nháp', 'snapshotting' => 'Đang tạo snapshot', 'open' => 'Đang kiểm kê', 'locked' => 'Đã khóa', 'closed' => 'Đã đóng'];
@@ -128,9 +111,8 @@ echo "</div></div></div>";
 echo "<div style='display:flex;flex-wrap:wrap;gap:1rem;margin-bottom:1rem;'>";
 foreach ([
     ['Tổng tài sản', $totalAssets],
-    ['Chưa kiểm', $totalPending],
-    ['Đã kiểm', $totalChecked],
-    ['Sai lệch / không tìm thấy', $totalExceptions],
+    ['Có', $totalPresent],
+    ['Không', $totalAbsent],
 ] as $metric) {
     echo "<div class='card h-100' style='flex:1 1 220px;min-width:220px;'><div class='card-body'><div class='text-muted'>" . plugin_departmentassets_detail_escape($metric[0]) . "</div><div class='fs-4 fw-semibold'>" . (int) $metric[1] . "</div></div></div>";
 }
@@ -138,7 +120,7 @@ echo "</div>";
 
 echo "<div class='card'><div class='card-header d-flex align-items-center justify-content-between'><strong>Danh sách Sheet theo Entity</strong><span class='text-muted'>" . count($sheetRows) . " Sheet</span></div>";
 echo "<div class='table-responsive'><table class='table table-hover table-striped mb-0' style='min-width:1050px;'>";
-echo "<thead><tr><th>Sheet</th><th>Entity</th><th class='text-end'>Tài sản</th><th class='text-end'>Chưa kiểm</th><th class='text-end'>Đã kiểm</th><th class='text-end'>Sai lệch</th><th>Trạng thái</th><th></th></tr></thead><tbody>";
+echo "<thead><tr><th>Sheet</th><th>Entity</th><th class='text-end'>Tài sản</th><th class='text-end'>Có</th><th class='text-end'>Không</th><th>Trạng thái</th><th></th></tr></thead><tbody>";
 if (!$sheetRows) {
     echo "<tr><td colspan='8' class='text-center text-muted py-4'>Không có Sheet trong phạm vi Entity được phép truy cập.</td></tr>";
 } else {
@@ -149,9 +131,8 @@ if (!$sheetRows) {
         echo "<td><a href='" . plugin_departmentassets_detail_escape($sheetUrl) . "'><strong>" . plugin_departmentassets_detail_escape($sheet['name']) . "</strong></a></td>";
         echo "<td>" . plugin_departmentassets_detail_escape($sheetEntityName) . "</td>";
         echo "<td class='text-end'>" . (int) $sheet['assets'] . "</td>";
-        echo "<td class='text-end'>" . (int) $sheet['pending'] . "</td>";
-        echo "<td class='text-end'>" . (int) $sheet['checked'] . "</td>";
-        echo "<td class='text-end'>" . (int) $sheet['exceptions'] . "</td>";
+        echo "<td class='text-end'>" . (int) $sheet['present'] . "</td>";
+        echo "<td class='text-end'>" . (int) $sheet['absent'] . "</td>";
         echo "<td>" . plugin_departmentassets_detail_escape($sheet['status']) . "</td>";
         echo "<td class='text-end'><a class='btn btn-sm btn-outline-primary' href='" . plugin_departmentassets_detail_escape($sheetUrl) . "'>Xem tài sản</a></td>";
         echo "</tr>";
