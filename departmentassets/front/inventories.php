@@ -11,7 +11,10 @@ function plugin_departmentassets_inventory_escape($value)
 
 // Initial safe release: cycle administration is restricted to GLPI config admins.
 // Detailed department workflow rights will be connected to GLPI profile rights.
-$canManage = Session::haveRight('config', UPDATE);
+$activeEntity = (int) ($_SESSION['glpiactive_entity'] ?? -1);
+$canManage = Session::haveRight('config', UPDATE)
+    && $activeEntity >= 0
+    && Session::haveAccessToEntity($activeEntity);
 $message = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
