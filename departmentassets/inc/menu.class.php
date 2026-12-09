@@ -18,16 +18,28 @@ class PluginDepartmentassetsMenu extends CommonGLPI
 
     public static function getMenuContent()
     {
-        $url = Plugin::getWebDir('departmentassets', false)
+        $assetsUrl = Plugin::getWebDir('departmentassets', false)
             . '/front/myassets.php';
+        $inventoryUrl = Plugin::getWebDir('departmentassets', false)
+            . '/front/inventories.php';
 
         return [
             'title' => self::getMenuName(),
-            'page'  => $url,
+            'page'  => $assetsUrl,
             'links' => [
-                'search' => $url,
+                'search' => $assetsUrl,
+                'inventory' => $inventoryUrl,
             ],
-            'icon'  => 'ti ti-list',
+            'options' => [
+                'inventory' => [
+                    'title' => 'Quản lý kiểm kê',
+                    'page'  => $inventoryUrl,
+                    'links' => [
+                        'search' => $inventoryUrl,
+                    ],
+                ],
+            ],
+            'icon' => 'ti ti-list',
         ];
     }
 }
