@@ -229,12 +229,6 @@ if ($isEditable && $assets) {
     echo Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]);
     echo Html::hidden('sheet_id', ['value' => $sheetId]);
 }
-echo "<div class='table-responsive'><table class='table table-hover table-striped mb-0 departmentassets-sheet-table' style='width:100%;min-width:1690px;table-layout:fixed;'>";
-echo "<colgroup>";
-echo "<col style='width:45px;'><col style='width:110px;'><col style='width:160px;'><col style='width:280px;'>";
-echo "<col style='width:160px;'><col style='width:160px;'><col style='width:170px;'><col style='width:180px;'>";
-echo "<col style='width:140px;'><col style='width:285px;'>";
-echo "</colgroup>";
 echo "<style>
 .departmentassets-sheet-table th,
 .departmentassets-sheet-table td {
@@ -256,6 +250,13 @@ echo "<style>
     min-width: 240px;
 }
 </style>";
+echo "<div class='table-responsive'><table class='table table-hover table-striped mb-0 departmentassets-sheet-table' style='width:100%;min-width:1690px;table-layout:fixed;'>";
+echo "<colgroup>";
+echo "<col style='width:45px;'><col style='width:110px;'><col style='width:160px;'><col style='width:280px;'>";
+echo "<col style='width:160px;'><col style='width:160px;'><col style='width:170px;'><col style='width:180px;'>";
+echo "<col style='width:140px;'><col style='width:285px;'>";
+echo "</colgroup>";
+
 echo "<thead><tr>";
 echo "<th>#</th>";
 echo "<th data-sort-index='1' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Loại <span class='sheet-sort-indicator'>↕</span></th>";
