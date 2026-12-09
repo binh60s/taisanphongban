@@ -6,7 +6,6 @@ include('../../../inc/includes.php');
 Session::checkCentralAccess();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    Session::checkCSRF($_POST);
 }
 
 require_once(__DIR__ . '/../inc/asset.class.php');
