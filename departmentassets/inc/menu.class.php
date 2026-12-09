@@ -28,15 +28,12 @@ class PluginDepartmentassetsMenu extends CommonGLPI
             'page'  => $assetsUrl,
             'links' => [
                 'search' => $assetsUrl,
-                'inventory' => $inventoryUrl,
             ],
             'options' => [
                 'inventory' => [
+                    'icon'  => 'ti ti-clipboard-check',
                     'title' => 'Quản lý kiểm kê',
                     'page'  => $inventoryUrl,
-                    'links' => [
-                        'search' => $inventoryUrl,
-                    ],
                 ],
             ],
             'icon' => 'ti ti-list',
