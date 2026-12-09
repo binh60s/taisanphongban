@@ -74,8 +74,7 @@ if ($sheetRows) {
             }
             if ((int) $result['is_present'] === 1) {
                 $sheetRows[$sheetId]['present']++;
-            } else {
-                        $sheetRows[$sheetId]['absent']--;
+                $sheetRows[$sheetId]['absent']--;
             }
         }
     }
