@@ -20,23 +20,30 @@ class PluginDepartmentassetsMenu extends CommonGLPI
     {
         $assetsUrl = Plugin::getWebDir('departmentassets', false)
             . '/front/myassets.php';
+
         $inventoryUrl = Plugin::getWebDir('departmentassets', false)
             . '/front/inventories.php';
 
         return [
-            'title' => self::getMenuName(),
-            'page'  => $assetsUrl,
-            'links' => [
-                'search' => $assetsUrl,
-            ],
-            'options' => [
-                'inventory' => [
-                    'icon'  => 'ti ti-clipboard-check',
-                    'title' => 'Quản lý kiểm kê',
-                    'page'  => $inventoryUrl,
+            'is_multi_entries' => true,
+
+            'plugindepartmentassetsmenu' => [
+                'title' => 'Tài sản phòng ban',
+                'page'  => $assetsUrl,
+                'icon'  => 'ti ti-list',
+                'links' => [
+                    'search' => $assetsUrl,
                 ],
             ],
-            'icon' => 'ti ti-list',
+
+            'departmentassets_inventory' => [
+                'title' => 'Quản lý kiểm kê',
+                'page'  => $inventoryUrl,
+                'icon'  => 'ti ti-clipboard-check',
+                'links' => [
+                    'search' => $inventoryUrl,
+                ],
+            ],
         ];
     }
 }
