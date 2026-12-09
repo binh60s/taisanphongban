@@ -292,7 +292,7 @@ class PluginDepartmentassetsInventory
                     'date_creation' => $asset['date_creation'],
                 ];
 
-                $assetId = $DB->insert('glpi_plugin_departmentassets_inventory_assets', [
+                $assetInsert = $DB->insert('glpi_plugin_departmentassets_inventory_assets', [
                     'inventories_id' => $inventoryId,
                     'sheets_id' => $sheets[$sheetEntity],
                     'itemtype' => $asset['itemtype'],
@@ -306,15 +306,42 @@ class PluginDepartmentassetsInventory
                     'snapshot_json' => json_encode($snapshot, JSON_UNESCAPED_UNICODE),
                     'date_creation' => $now,
                 ]);
-                if (!$assetId) {
-                    throw new RuntimeException('Cannot insert asset snapshot.');
+
+                if (!$assetInsert) {
+                    throw new RuntimeException(
+                        'Cannot insert asset snapshot. MariaDB error '
+                        . $DB->errno() . ': ' . $DB->error()
+                    );
+                }
+
+                $assetId = (int) $DB->insertId();
+
+                if ($assetId <= 0) {
+                    throw new RuntimeException(
+                        'Cannot retrieve inserted asset snapshot ID.'
+                    );
                 }
                 if (!$DB->insert('glpi_plugin_departmentassets_inventory_results', [
                     'inventory_assets_id' => (int) $assetId,
                     'result_status' => 'pending',
                     'date_mod' => $now,
                 ])) {
-                    throw new RuntimeException('Cannot create initial inventory result.');
+                    $dbError = sprintf(
+                        'MariaDB error %d: %s',
+                        $DB->errno(),
+                        $DB->error()
+                    );
+
+                    error_log(
+                        '[departmentassets] Initial result INSERT failed'
+                        . ' for inventory ' . (int) $inventoryId
+                        . ', inventory asset ' . (int) $assetId
+                        . ': ' . $dbError
+                    );
+
+                    throw new RuntimeException(
+                        'Cannot create initial inventory result. ' . $dbError
+                    );
                 }
                 $snapshotKeys[$assetKey] = true;
             }
