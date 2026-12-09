@@ -186,13 +186,39 @@ class PluginDepartmentassetsInventory
         $assets = PluginDepartmentassetsAsset::getAssets();
         $sheets = [];
         $now = date('Y-m-d H:i:s');
+
+        // Build a parent-computer map so linked peripherals are placed on the
+        // same department sheet as their computer, regardless of User entity.
+        $computerEntities = [];
+        foreach ($assets as $asset) {
+            if ($asset['itemtype'] === 'Computer') {
+                $computerEntities[(int) $asset['id']] = (int) $asset['entities_id'];
+            }
+        }
+        $peripheralParentEntity = [];
+        if ($DB->tableExists('glpi_computers_items')) {
+            foreach ($DB->request([
+                'SELECT' => ['computers_id', 'itemtype', 'items_id'],
+                'FROM' => 'glpi_computers_items',
+            ]) as $link) {
+                $computerId = (int) $link['computers_id'];
+                if (isset($computerEntities[$computerId])) {
+                    $key = (string) $link['itemtype'] . ':' . (int) $link['items_id'];
+                    $peripheralParentEntity[$key] = $computerEntities[$computerId];
+                }
+            }
+        }
+
         foreach ($assets as $asset) {
             $entityId = (int) $asset['entities_id'];
-            if (!isset($sheets[$entityId])) {
+            $sheetEntityId = $peripheralParentEntity[
+                $asset['itemtype'] . ':' . (int) $asset['id']
+            ] ?? $entityId;
+            if (!isset($sheets[$sheetEntityId])) {
                 $sheetId = $DB->insert('glpi_plugin_departmentassets_inventory_sheets', [
                     'inventories_id' => $inventoryId,
-                    'entities_id' => $entityId,
-                    'name' => Dropdown::getDropdownName('glpi_entities', $entityId),
+                    'entities_id' => $sheetEntityId,
+                    'name' => Dropdown::getDropdownName('glpi_entities', $sheetEntityId),
                     'status' => 'open',
                     'date_creation' => $now,
                 ]);
@@ -208,6 +234,7 @@ class PluginDepartmentassetsInventory
                 'serial' => $asset['serial'],
                 'otherserial' => $asset['otherserial'],
                 'entities_id' => $entityId,
+                'sheet_entities_id' => $sheetEntityId,
                 'locations_id' => (int) $asset['locations_id'],
                 'users_id' => (int) $asset['users_id'],
                 'groups_id' => (int) $asset['groups_id'],
@@ -218,7 +245,7 @@ class PluginDepartmentassetsInventory
             ];
             $assetRowId = $DB->insert('glpi_plugin_departmentassets_inventory_assets', [
                 'inventories_id' => $inventoryId,
-                'sheets_id' => $sheets[$entityId],
+                'sheets_id' => $sheets[$sheetEntityId],
                 'itemtype' => $asset['itemtype'],
                 'items_id' => (int) $asset['id'],
                 'asset_entities_id' => $entityId,
