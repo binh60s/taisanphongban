@@ -6,7 +6,10 @@ global $DB, $CFG_GLPI;
 
 function plugin_departmentassets_detail_escape($value)
 {
-    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    // Dropdown::getDropdownName() may already return HTML entities (for example &#62;).
+    // Decode once, then escape for safe HTML output to avoid displaying &#62; literally.
+    $value = html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
 function plugin_departmentassets_detail_status($status)
@@ -114,15 +117,15 @@ echo "<a class='btn btn-secondary' href='inventories.php'>Quay lại danh sách 
 
 echo "<div class='card mb-3'><div class='card-body'>";
 echo "<h4 class='mb-3'>" . plugin_departmentassets_detail_escape($inventory['name']) . "</h4>";
-echo "<div class='row g-3'>";
-echo "<div class='col-md-3'><div class='text-muted small'>Entity quản lý</div><strong>" . plugin_departmentassets_detail_escape($entityName) . "</strong></div>";
-echo "<div class='col-md-2'><div class='text-muted small'>Trạng thái</div><strong>" . plugin_departmentassets_detail_escape($statusLabels[$inventory['status']] ?? $inventory['status']) . "</strong></div>";
-echo "<div class='col-md-2'><div class='text-muted small'>Số Sheet hiển thị</div><strong>" . count($sheetRows) . "</strong></div>";
-echo "<div class='col-md-2'><div class='text-muted small'>Tổng tài sản</div><strong>" . $totalAssets . "</strong></div>";
-echo "<div class='col-md-3'><div class='text-muted small'>Thời điểm snapshot</div><strong>" . plugin_departmentassets_detail_escape($inventory['snapshot_at'] ?: '—') . "</strong></div>";
+echo "<div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;align-items:start;'>";
+echo "<div style='min-width:0;overflow-wrap:anywhere;'><div class='text-muted small'>Entity quản lý</div><strong>" . plugin_departmentassets_detail_escape($entityName) . "</strong></div>";
+echo "<div style='min-width:0;overflow-wrap:anywhere;'><div class='text-muted small'>Trạng thái</div><strong>" . plugin_departmentassets_detail_escape($statusLabels[$inventory['status']] ?? $inventory['status']) . "</strong></div>";
+echo "<div style='min-width:0;overflow-wrap:anywhere;'><div class='text-muted small'>Số Sheet hiển thị</div><strong>" . count($sheetRows) . "</strong></div>";
+echo "<div style='min-width:0;overflow-wrap:anywhere;'><div class='text-muted small'>Tổng tài sản</div><strong>" . $totalAssets . "</strong></div>";
+echo "<div style='min-width:0;overflow-wrap:anywhere;'><div class='text-muted small'>Thời điểm snapshot</div><strong>" . plugin_departmentassets_detail_escape($inventory['snapshot_at'] ?: '—') . "</strong></div>";
 echo "</div></div></div>";
 
-echo "<div class='row g-3 mb-3'>";
+echo "<div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;margin-bottom:1rem;'>";
 foreach ([
     ['Tổng tài sản', $totalAssets],
     ['Chưa kiểm', $totalPending],
