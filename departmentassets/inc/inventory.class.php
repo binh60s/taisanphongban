@@ -167,147 +167,199 @@ class PluginDepartmentassetsInventory
     {
         global $DB;
         $inventoryId = (int) $inventoryId;
-        $inventory = $DB->request([
-            'SELECT' => ['id', 'status'],
-            'FROM' => 'glpi_plugin_departmentassets_inventories',
-            'WHERE' => ['id' => $inventoryId],
-            'LIMIT' => 1,
-        ])->current();
-        if (!$inventory || $inventory['status'] !== 'draft') {
+        if ($inventoryId <= 0 || !Session::getLoginUserID()) {
             return false;
         }
-        // Snapshot only from the same active Entity used to create the cycle.
-        // A company-wide snapshot must be started from Root with recursive access.
-        $activeEntity = (int) ($_SESSION['glpiactive_entity'] ?? 0);
-        if ($activeEntity !== (int) $inventory['entities_id']) {
-            return false;
-        }
-        require_once __DIR__ . '/asset.class.php';
-        $assets = PluginDepartmentassetsAsset::getAssets();
-        $sheets = [];
-        $now = date('Y-m-d H:i:s');
 
-        // Build a parent-computer map so linked peripherals are placed on the
-        // same department sheet as their computer, regardless of User entity.
-        $computerEntities = [];
-        foreach ($assets as $asset) {
-            if ($asset['itemtype'] === 'Computer') {
-                $computerEntities[(int) $asset['id']] = (int) $asset['entities_id'];
+        $transactionStarted = false;
+        try {
+            $DB->beginTransaction();
+            $transactionStarted = true;
+
+            $inventory = $DB->request([
+                'SELECT' => ['id', 'status', 'entities_id'],
+                'FROM' => 'glpi_plugin_departmentassets_inventories',
+                'WHERE' => ['id' => $inventoryId],
+                'LIMIT' => 1,
+            ])->current();
+
+            if (
+                !$inventory
+                || $inventory['status'] !== 'draft'
+                || (int) ($_SESSION['glpiactive_entity'] ?? -1) !== (int) $inventory['entities_id']
+                || !Session::haveAccessToEntity((int) $inventory['entities_id'])
+            ) {
+                $DB->rollBack();
+                return false;
             }
-        }
-        $peripheralParentEntity = [];
-        if ($DB->tableExists('glpi_computers_items')) {
-            foreach ($DB->request([
-                'SELECT' => ['computers_id', 'itemtype', 'items_id'],
-                'FROM' => 'glpi_computers_items',
-            ]) as $link) {
-                $computerId = (int) $link['computers_id'];
-                if (isset($computerEntities[$computerId])) {
-                    $key = (string) $link['itemtype'] . ':' . (int) $link['items_id'];
-                    $peripheralParentEntity[$key] = $computerEntities[$computerId];
+
+            // Claim the draft row transactionally to prevent concurrent builds.
+            $claimed = $DB->update(
+                'glpi_plugin_departmentassets_inventories',
+                ['status' => 'snapshotting', 'date_mod' => date('Y-m-d H:i:s')],
+                ['id' => $inventoryId, 'status' => 'draft']
+            );
+            if (!$claimed || (int) $DB->affected_rows !== 1) {
+                $DB->rollBack();
+                return false;
+            }
+
+            require_once __DIR__ . '/asset.class.php';
+            $assets = PluginDepartmentassetsAsset::getAssets();
+            $now = date('Y-m-d H:i:s');
+
+            $computerEntities = [];
+            foreach ($assets as $asset) {
+                if ($asset['itemtype'] === 'Computer') {
+                    $computerEntities[(int) $asset['id']] = (int) $asset['entities_id'];
                 }
             }
-        }
 
-        foreach ($assets as $asset) {
-            $entityId = (int) $asset['entities_id'];
-            $sheetEntityId = $peripheralParentEntity[
-                $asset['itemtype'] . ':' . (int) $asset['id']
-            ] ?? $entityId;
-            if (!isset($sheets[$sheetEntityId])) {
-                $sheetId = $DB->insert('glpi_plugin_departmentassets_inventory_sheets', [
+            // A device linked to computers in different Entities has no unambiguous
+            // department sheet; abort rather than choosing the last parent encountered.
+            $links = [];
+            $parentEntities = [];
+            if ($DB->tableExists('glpi_computers_items')) {
+                foreach ($DB->request([
+                    'SELECT' => ['computers_id', 'itemtype', 'items_id'],
+                    'FROM' => 'glpi_computers_items',
+                ]) as $link) {
+                    $computerId = (int) $link['computers_id'];
+                    if (!isset($computerEntities[$computerId])) {
+                        continue;
+                    }
+                    $linkedType = (string) $link['itemtype'];
+                    $linkedId = (int) $link['items_id'];
+                    $links[] = [
+                        'computers_id' => $computerId,
+                        'itemtype' => $linkedType,
+                        'items_id' => $linkedId,
+                    ];
+                    $key = $linkedType . ':' . $linkedId;
+                    $parentEntity = $computerEntities[$computerId];
+                    if (isset($parentEntities[$key]) && $parentEntities[$key] !== $parentEntity) {
+                        throw new RuntimeException('Linked device has parent computers in different Entities.');
+                    }
+                    $parentEntities[$key] = $parentEntity;
+                }
+            }
+
+            $sheets = [];
+            $snapshotKeys = [];
+            foreach ($assets as $asset) {
+                $assetEntity = (int) $asset['entities_id'];
+                $assetKey = $asset['itemtype'] . ':' . (int) $asset['id'];
+                $sheetEntity = $parentEntities[$assetKey] ?? $assetEntity;
+
+                if (!Session::haveAccessToEntity($sheetEntity)) {
+                    throw new RuntimeException('Asset sheet Entity is outside the active access scope.');
+                }
+
+                if (!isset($sheets[$sheetEntity])) {
+                    $sheetId = $DB->insert('glpi_plugin_departmentassets_inventory_sheets', [
+                        'inventories_id' => $inventoryId,
+                        'entities_id' => $sheetEntity,
+                        'name' => Dropdown::getDropdownName('glpi_entities', $sheetEntity),
+                        'status' => 'open',
+                        'date_creation' => $now,
+                    ]);
+                    if (!$sheetId) {
+                        throw new RuntimeException('Cannot create inventory sheet.');
+                    }
+                    $sheets[$sheetEntity] = (int) $sheetId;
+                }
+
+                $snapshot = [
+                    'itemtype' => $asset['itemtype'],
+                    'items_id' => (int) $asset['id'],
+                    'name' => $asset['name'],
+                    'serial' => $asset['serial'],
+                    'otherserial' => $asset['otherserial'],
+                    'entities_id' => $assetEntity,
+                    'sheet_entities_id' => $sheetEntity,
+                    'locations_id' => (int) $asset['locations_id'],
+                    'users_id' => (int) $asset['users_id'],
+                    'user_department_id' => (int) ($asset['user_department_id'] ?? 0),
+                    'groups_id' => (int) $asset['groups_id'],
+                    'states_id' => (int) $asset['states_id'],
+                    'use_date' => $asset['use_date'],
+                    'date_mod' => $asset['date_mod'],
+                    'date_creation' => $asset['date_creation'],
+                ];
+
+                $assetId = $DB->insert('glpi_plugin_departmentassets_inventory_assets', [
                     'inventories_id' => $inventoryId,
-                    'entities_id' => $sheetEntityId,
-                    'name' => Dropdown::getDropdownName('glpi_entities', $sheetEntityId),
-                    'status' => 'open',
+                    'sheets_id' => $sheets[$sheetEntity],
+                    'itemtype' => $asset['itemtype'],
+                    'items_id' => (int) $asset['id'],
+                    'asset_entities_id' => $assetEntity,
+                    'users_id' => (int) $asset['users_id'],
+                    'locations_id' => (int) $asset['locations_id'],
+                    'snapshot_name' => $asset['name'],
+                    'snapshot_serial' => $asset['serial'],
+                    'snapshot_otherserial' => $asset['otherserial'],
+                    'snapshot_json' => json_encode($snapshot, JSON_UNESCAPED_UNICODE),
                     'date_creation' => $now,
                 ]);
-                if (!$sheetId) {
-                    return false;
+                if (!$assetId) {
+                    throw new RuntimeException('Cannot insert asset snapshot.');
                 }
-                $sheets[$sheetEntityId] = (int) $sheetId;
+                if (!$DB->insert('glpi_plugin_departmentassets_inventory_results', [
+                    'inventory_assets_id' => (int) $assetId,
+                    'result_status' => 'pending',
+                    'date_mod' => $now,
+                ])) {
+                    throw new RuntimeException('Cannot create initial inventory result.');
+                }
+                $snapshotKeys[$assetKey] = true;
             }
-            $snapshot = [
-                'itemtype' => $asset['itemtype'],
-                'items_id' => (int) $asset['id'],
-                'name' => $asset['name'],
-                'serial' => $asset['serial'],
-                'otherserial' => $asset['otherserial'],
-                'entities_id' => $entityId,
-                'sheet_entities_id' => $sheetEntityId,
-                'locations_id' => (int) $asset['locations_id'],
-                'users_id' => (int) $asset['users_id'],
-                'groups_id' => (int) $asset['groups_id'],
-                'states_id' => (int) $asset['states_id'],
-                'use_date' => $asset['use_date'],
-                'date_mod' => $asset['date_mod'],
-                'date_creation' => $asset['date_creation'],
-            ];
-            $assetRowId = $DB->insert('glpi_plugin_departmentassets_inventory_assets', [
-                'inventories_id' => $inventoryId,
-                'sheets_id' => $sheets[$sheetEntityId],
-                'itemtype' => $asset['itemtype'],
-                'items_id' => (int) $asset['id'],
-                'asset_entities_id' => $entityId,
-                'users_id' => (int) $asset['users_id'],
-                'locations_id' => (int) $asset['locations_id'],
-                'snapshot_name' => $asset['name'],
-                'snapshot_serial' => $asset['serial'],
-                'snapshot_otherserial' => $asset['otherserial'],
-                'snapshot_json' => json_encode($snapshot, JSON_UNESCAPED_UNICODE),
-                'date_creation' => $now,
-            ]);
-            if (!$assetRowId) {
-                return false;
-            }
-            if (!$DB->insert('glpi_plugin_departmentassets_inventory_results', [
-                'inventory_assets_id' => (int) $assetRowId,
-                'result_status' => 'pending',
-                'date_mod' => $now,
-            ])) {
-                return false;
-            }
-        }
 
-        // Keep only computer-device relations whose two endpoints are in this snapshot.
-        if ($DB->tableExists('glpi_computers_items')) {
-            foreach ($DB->request([
-                'SELECT' => ['computers_id', 'itemtype', 'items_id'],
-                'FROM' => 'glpi_computers_items',
-            ]) as $link) {
-                $computerId = (int) $link['computers_id'];
-                $linkedId = (int) $link['items_id'];
-                $linkedType = (string) $link['itemtype'];
-                $computerExists = $DB->request([
-                    'SELECT' => ['id'],
-                    'FROM' => 'glpi_plugin_departmentassets_inventory_assets',
-                    'WHERE' => ['inventories_id' => $inventoryId, 'itemtype' => 'Computer', 'items_id' => $computerId],
-                    'LIMIT' => 1,
-                ])->current();
-                $linkedExists = $DB->request([
-                    'SELECT' => ['id'],
-                    'FROM' => 'glpi_plugin_departmentassets_inventory_assets',
-                    'WHERE' => ['inventories_id' => $inventoryId, 'itemtype' => $linkedType, 'items_id' => $linkedId],
-                    'LIMIT' => 1,
-                ])->current();
-                if ($computerExists && $linkedExists) {
-                    $DB->insert('glpi_plugin_departmentassets_inventory_relations', [
+            foreach ($links as $link) {
+                $linkedKey = $link['itemtype'] . ':' . $link['items_id'];
+                if (
+                    isset($snapshotKeys['Computer:' . $link['computers_id']])
+                    && isset($snapshotKeys[$linkedKey])
+                ) {
+                    if (!$DB->insert('glpi_plugin_departmentassets_inventory_relations', [
                         'inventories_id' => $inventoryId,
-                        'computers_id' => $computerId,
-                        'linked_itemtype' => $linkedType,
-                        'linked_items_id' => $linkedId,
+                        'computers_id' => $link['computers_id'],
+                        'linked_itemtype' => $link['itemtype'],
+                        'linked_items_id' => $link['items_id'],
                         'relation_type' => 'computer_peripheral',
                         'snapshot_json' => json_encode($link, JSON_UNESCAPED_UNICODE),
-                    ]);
+                    ])) {
+                        throw new RuntimeException('Cannot insert computer-device relation.');
+                    }
                 }
             }
+
+            if (!$DB->update('glpi_plugin_departmentassets_inventories', [
+                'status' => 'open',
+                'snapshot_at' => $now,
+                'date_mod' => $now,
+            ], ['id' => $inventoryId, 'status' => 'snapshotting'])) {
+                throw new RuntimeException('Cannot finalize inventory snapshot.');
+            }
+            if (!self::log($inventoryId, 'snapshot_created', 'Đã chốt snapshot tài sản và quan hệ thiết bị.')) {
+                throw new RuntimeException('Cannot write inventory audit log.');
+            }
+
+            $DB->commit();
+            $transactionStarted = false;
+            return true;
+        } catch (Throwable $e) {
+            if ($transactionStarted) {
+                try {
+                    $DB->rollBack();
+                } catch (Throwable $rollbackError) {
+                    Toolbox::logInFile('departmentassets', 'Rollback failed: ' . $rollbackError->getMessage() . PHP_EOL);
+                }
+            }
+            Toolbox::logInFile(
+                'departmentassets',
+                'Snapshot failed for inventory ' . $inventoryId . ': ' . $e->getMessage() . PHP_EOL
+            );
+            return false;
         }
-        $DB->update('glpi_plugin_departmentassets_inventories', [
-            'status' => 'open',
-            'snapshot_at' => $now,
-            'date_mod' => $now,
-        ], ['id' => $inventoryId]);
-        self::log($inventoryId, 'snapshot_created', 'Đã chốt snapshot tài sản và quan hệ thiết bị.');
-        return true;
     }
 }
