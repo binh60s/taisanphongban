@@ -87,7 +87,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-Html::header('Quản lý kiểm kê', $_SERVER['PHP_SELF'], 'tools', 'plugindepartmentassetsinventorymenu');
+Html::header('Quản lý kiểm kê', $_SERVER['PHP_SELF'], 'tools', 'departmentassets_inventory');
 echo "<div class='container-fluid'>";
 echo "<div class='d-flex align-items-center justify-content-between mb-3'><h2>Quản lý kiểm kê</h2>";
 echo "<a class='btn btn-secondary' href='myassets.php'>Danh sách tài sản</a></div>";
