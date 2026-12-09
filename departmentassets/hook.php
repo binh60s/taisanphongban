@@ -18,18 +18,15 @@ function plugin_departmentassets_install()
         return false;
     }
 
-    return true;
+    require_once __DIR__ . '/inc/inventory.class.php';
+    return PluginDepartmentassetsInventory::installSchema();
 }
 
+/**
+ * Keep inventory history and user preferences when uninstalling the plugin.
+ * Data removal must be an explicit, separately backed-up administrative task.
+ */
 function plugin_departmentassets_uninstall()
 {
-    global $DB;
-
-    $query = "DROP TABLE IF EXISTS `glpi_plugin_departmentassets_preferences`";
-
-    if (!$DB->queryOrDie($query, "Drop department assets preferences table")) {
-        return false;
-    }
-
     return true;
 }
