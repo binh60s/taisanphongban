@@ -225,7 +225,7 @@ class PluginDepartmentassetsInventory
                 if (!$sheetId) {
                     return false;
                 }
-                $sheets[$entityId] = (int) $sheetId;
+                $sheets[$sheetEntityId] = (int) $sheetId;
             }
             $snapshot = [
                 'itemtype' => $asset['itemtype'],
