@@ -205,7 +205,8 @@ class PluginDepartmentassetsInventory
             }
 
             require_once __DIR__ . '/asset.class.php';
-            $assets = PluginDepartmentassetsAsset::getAssets();
+            // Never create a partial snapshot when the active profile cannot read every in-scope asset.
+            $assets = PluginDepartmentassetsAsset::getAssets(true);
             $now = date('Y-m-d H:i:s');
 
             $computerEntities = [];
