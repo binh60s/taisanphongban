@@ -59,10 +59,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if (isset($_POST['lock_inventory'])) {
         $inventoryId = (int) ($_POST['inventory_id'] ?? 0);
+        $inventoryScope = getEntitiesRestrictCriteria('glpi_plugin_departmentassets_inventories');
+        $inventoryScope['id'] = $inventoryId;
         $row = $DB->request([
             'SELECT' => ['id', 'status'],
             'FROM' => 'glpi_plugin_departmentassets_inventories',
-            'WHERE' => ['id' => $inventoryId],
+            'WHERE' => $inventoryScope,
             'LIMIT' => 1,
         ])->current();
         if ($row && $row['status'] === 'open') {
@@ -95,7 +97,13 @@ if ($canManage) {
     echo "<div class='col-md-2 d-flex align-items-end'><button class='btn btn-primary' name='create_inventory' value='1'>Tạo đợt</button></div>";
     echo "</div></form></div></div>";
 }
-$iterator = $DB->request(['SELECT' => '*', 'FROM' => 'glpi_plugin_departmentassets_inventories', 'ORDER' => 'id DESC']);
+$inventoryScope = getEntitiesRestrictCriteria('glpi_plugin_departmentassets_inventories');
+$iterator = $DB->request([
+    'SELECT' => '*',
+    'FROM' => 'glpi_plugin_departmentassets_inventories',
+    'WHERE' => $inventoryScope,
+    'ORDER' => 'id DESC',
+]);
 echo "<div class='table-responsive'><table class='table table-hover table-striped'>";
 echo "<thead><tr><th>Mã</th><th>Đợt kiểm kê</th><th>Entity</th><th>Trạng thái</th><th>Snapshot</th><th>Thao tác</th></tr></thead><tbody>";
 $hasRows = false;
