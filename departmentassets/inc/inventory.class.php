@@ -176,6 +176,12 @@ class PluginDepartmentassetsInventory
         if (!$inventory || $inventory['status'] !== 'draft') {
             return false;
         }
+        // Snapshot only from the same active Entity used to create the cycle.
+        // A company-wide snapshot must be started from Root with recursive access.
+        $activeEntity = (int) ($_SESSION['glpiactive_entity'] ?? 0);
+        if ($activeEntity !== (int) $inventory['entities_id']) {
+            return false;
+        }
         require_once __DIR__ . '/asset.class.php';
         $assets = PluginDepartmentassetsAsset::getAssets();
         $sheets = [];
@@ -246,15 +252,17 @@ class PluginDepartmentassetsInventory
                 $linkedId = (int) $link['items_id'];
                 $linkedType = (string) $link['itemtype'];
                 $computerExists = $DB->request([
-                    'COUNT' => 'id',
+                    'SELECT' => ['id'],
                     'FROM' => 'glpi_plugin_departmentassets_inventory_assets',
                     'WHERE' => ['inventories_id' => $inventoryId, 'itemtype' => 'Computer', 'items_id' => $computerId],
-                ])->count();
+                    'LIMIT' => 1,
+                ])->current();
                 $linkedExists = $DB->request([
-                    'COUNT' => 'id',
+                    'SELECT' => ['id'],
                     'FROM' => 'glpi_plugin_departmentassets_inventory_assets',
                     'WHERE' => ['inventories_id' => $inventoryId, 'itemtype' => $linkedType, 'items_id' => $linkedId],
-                ])->count();
+                    'LIMIT' => 1,
+                ])->current();
                 if ($computerExists && $linkedExists) {
                     $DB->insert('glpi_plugin_departmentassets_inventory_relations', [
                         'inventories_id' => $inventoryId,
