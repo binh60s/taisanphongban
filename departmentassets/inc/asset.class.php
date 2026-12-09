@@ -150,6 +150,18 @@ class PluginDepartmentassetsAsset
     }
 
     /**
+     * Apply the item's own GLPI read permission, not only its Entity scope.
+     */
+    private static function canReadItem($itemtype, $id)
+    {
+        if (!class_exists($itemtype) || !is_subclass_of($itemtype, 'CommonDBTM')) {
+            return false;
+        }
+        $item = new $itemtype();
+        return method_exists($item, 'can') && $item->can((int) $id, READ);
+    }
+
+    /**
      * Đọc tài sản thuộc các Entity mà người dùng được phép truy cập.
      */
     private static function getRowsForItemtype($itemtype)
@@ -197,6 +209,9 @@ class PluginDepartmentassetsAsset
         $rows = [];
 
         foreach ($iterator as $row) {
+            if (!self::canReadItem($itemtype, (int) $row['id'])) {
+                continue;
+            }
             $rows[] = [
                 'itemtype' => $itemtype,
                 'table'    => $table,
@@ -207,6 +222,7 @@ class PluginDepartmentassetsAsset
                 'entities_id' => (int) ($row['entities_id'] ?? 0),
                 'locations_id' => (int) ($row['locations_id'] ?? 0),
                 'users_id' => (int) ($row['users_id'] ?? 0),
+                'user_department_id' => 0,
                 'groups_id' => (int) ($row['groups_id'] ?? 0),
                 'users_id_tech' => (int) ($row['users_id_tech'] ?? 0),
                 'groups_id_tech' => (int) ($row['groups_id_tech'] ?? 0),
@@ -222,6 +238,25 @@ class PluginDepartmentassetsAsset
                     (int) $row['entities_id']
                 ),
             ];
+        }
+
+        // Resolve department from the assigned User's Entity, not the asset or Location.
+        if (!empty($rows) && $DB->tableExists('glpi_users')) {
+            $userIds = array_values(array_unique(array_filter(array_column($rows, 'users_id'))));
+            if ($userIds) {
+                $userEntities = [];
+                foreach ($DB->request([
+                    'SELECT' => ['id', 'entities_id'],
+                    'FROM' => 'glpi_users',
+                    'WHERE' => ['id' => $userIds],
+                ]) as $userRow) {
+                    $userEntities[(int) $userRow['id']] = (int) $userRow['entities_id'];
+                }
+                foreach ($rows as &$assetRow) {
+                    $assetRow['user_department_id'] = $userEntities[(int) $assetRow['users_id']] ?? 0;
+                }
+                unset($assetRow);
+            }
         }
 
         // Đọc ngày bắt đầu sử dụng từ hồ sơ tài chính GLPI.
