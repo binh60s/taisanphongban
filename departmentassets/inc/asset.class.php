@@ -305,7 +305,7 @@ class PluginDepartmentassetsAsset
         $deniedCount = 0;
 
         foreach ($itemtypes as $itemtype) {
-            $rows = self::getRowsForItemtype($itemtype, $requireAllReadable ? $deniedCount : null);
+            $rows = self::getRowsForItemtype($itemtype, $deniedCount);
 
             foreach ($rows as $row) {
                 $assets[] = $row;
