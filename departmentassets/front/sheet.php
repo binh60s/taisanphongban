@@ -10,18 +10,6 @@ function plugin_departmentassets_sheet_escape($value)
     return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-function plugin_departmentassets_sheet_status($status)
-{
-    $labels = [
-        'pending' => 'Chưa kiểm',
-        'checked' => 'Đã kiểm',
-        'found' => 'Có',
-        'missing' => 'Không',
-        'discrepancy' => 'Sai lệch',
-    ];
-    return $labels[$status] ?? $status;
-}
-
 $sheetId = (int) ($_GET['id'] ?? $_POST['sheet_id'] ?? 0);
 $sheet = $sheetId > 0 ? $DB->request([
     'SELECT' => ['id', 'inventories_id', 'entities_id', 'name', 'status', 'checked_by', 'checked_at'],
@@ -235,12 +223,13 @@ echo "<div style='flex:1 1 220px;min-width:220px;overflow-wrap:anywhere;'><div c
 echo "</div></div></div>";
 
 echo "<div class='card'><div class='card-header d-flex align-items-center justify-content-between'><strong>Tài sản trong Sheet</strong><span class='text-muted'>" . count($assets) . " bản ghi snapshot</span></div>";
+echo "<div class='px-3 pt-3 text-muted small'>Đánh dấu checkbox = Có tài sản; bỏ chọn = Không có tài sản. Nhấn SAVE để lưu toàn bộ Sheet.</div>";
 if ($isEditable && $assets) {
     echo "<form id='inventory-sheet-form' method='post'>";
     echo Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]);
     echo Html::hidden('sheet_id', ['value' => $sheetId]);
 }
-echo "<div class='table-responsive'><table class='table table-hover table-striped mb-0' style='min-width:1900px;'>";
+echo "<div class='table-responsive'><table class='table table-hover table-striped mb-0' style='min-width:1600px;'>";
 echo "<thead><tr>";
 echo "<th>#</th>";
 echo "<th data-sort-index='1' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Loại <span class='sheet-sort-indicator'>↕</span></th>";
