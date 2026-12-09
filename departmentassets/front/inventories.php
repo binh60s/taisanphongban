@@ -57,7 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (PluginDepartmentassetsInventory::createSnapshot($inventoryId)) {
             Html::redirect($CFG_GLPI['root_doc'] . '/plugins/departmentassets/front/inventories.php');
         }
-        $message = 'Không thể chốt snapshot. Chỉ đợt ở trạng thái Nháp mới được chốt.';
+        $message = 'Không thể chốt snapshot. Kiểm tra đợt còn ở trạng thái Nháp, Entity đang chọn và quyền đọc các tài sản trong phạm vi kiểm kê.';
     }
 
     if (isset($_POST['lock_inventory'])) {
