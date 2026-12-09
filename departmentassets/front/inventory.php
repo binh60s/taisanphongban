@@ -121,7 +121,7 @@ echo "<div class='card'><div class='card-header d-flex align-items-center justif
 echo "<div class='table-responsive'><table class='table table-hover table-striped mb-0' style='min-width:1050px;'>";
 echo "<thead><tr><th>Sheet</th><th>Entity</th><th class='text-end'>Tài sản</th><th class='text-end'>Có</th><th class='text-end'>Không</th><th>Trạng thái</th><th></th></tr></thead><tbody>";
 if (!$sheetRows) {
-    echo "<tr><td colspan='8' class='text-center text-muted py-4'>Không có Sheet trong phạm vi Entity được phép truy cập.</td></tr>";
+    echo "<tr><td colspan='7' class='text-center text-muted py-4'>Không có Sheet trong phạm vi Entity được phép truy cập.</td></tr>";
 } else {
     foreach ($sheetRows as $sheet) {
         $sheetEntityName = Dropdown::getDropdownName('glpi_entities', (int) $sheet['entities_id']);
