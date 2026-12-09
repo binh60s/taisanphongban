@@ -229,8 +229,34 @@ if ($isEditable && $assets) {
     echo Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]);
     echo Html::hidden('sheet_id', ['value' => $sheetId]);
 }
-echo "<div class='table-responsive'><table class='table table-hover table-striped mb-0' style='min-width:1600px;'>";
+echo "<div class='table-responsive'><table class='table table-hover table-striped mb-0 departmentassets-sheet-table' style='width:100%;min-width:1690px;table-layout:fixed;'>";
+echo "<colgroup>";
+echo "<col style='width:45px;'><col style='width:110px;'><col style='width:160px;'><col style='width:280px;'>";
+echo "<col style='width:160px;'><col style='width:160px;'><col style='width:170px;'><col style='width:180px;'>";
+echo "<col style='width:140px;'><col style='width:285px;'>";
+echo "</colgroup>";
 echo "<thead><tr>";
+echo "<style>
+.departmentassets-sheet-table th,
+.departmentassets-sheet-table td {
+    vertical-align: middle;
+    word-break: normal;
+    overflow-wrap: normal;
+}
+.departmentassets-sheet-table thead th {
+    white-space: nowrap;
+}
+.departmentassets-sheet-table td:nth-child(2),
+.departmentassets-sheet-table td:nth-child(5),
+.departmentassets-sheet-table td:nth-child(6),
+.departmentassets-sheet-table td:nth-child(9) {
+    white-space: nowrap;
+}
+.departmentassets-sheet-table td:nth-child(10) textarea {
+    width: 100%;
+    min-width: 240px;
+}
+</style>";
 echo "<th>#</th>";
 echo "<th data-sort-index='1' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Loại <span class='sheet-sort-indicator'>↕</span></th>";
 echo "<th data-sort-index='2' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Vị trí <span class='sheet-sort-indicator'>↕</span></th>";
