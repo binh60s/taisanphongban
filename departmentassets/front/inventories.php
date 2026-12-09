@@ -18,7 +18,6 @@ $canManage = Session::haveRight('config', UPDATE)
 $message = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    Session::checkCSRF($_POST);
     if (!$canManage) {
         Html::displayErrorAndDie(__('You do not have permission to perform this action.'));
     }
@@ -82,7 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-Html::header('Quản lý kiểm kê', $_SERVER['PHP_SELF'], 'tools', 'plugindepartmentassetsmenu');
+Html::header('Quản lý kiểm kê', $_SERVER['PHP_SELF'], 'tools', 'plugindepartmentassetsinventorymenu');
 echo "<div class='container-fluid'>";
 echo "<div class='d-flex align-items-center justify-content-between mb-3'><h2>Quản lý kiểm kê</h2>";
 echo "<a class='btn btn-secondary' href='myassets.php'>Danh sách tài sản</a></div>";
@@ -91,7 +90,7 @@ if ($message !== '') {
 }
 if ($canManage) {
     echo "<div class='card mb-3'><div class='card-header'><strong>Tạo đợt kiểm kê</strong></div><div class='card-body'>";
-    echo "<form method='post'>" . Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken()]);
+    echo "<form method='post'>" . Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]);
     echo "<div class='row g-3'>";
     echo "<div class='col-md-4'><label class='form-label'>Tên đợt</label><input class='form-control' name='name' required maxlength='255'></div>";
     echo "<div class='col-md-2'><label class='form-label'>Mã đợt</label><input class='form-control' name='code' required maxlength='64' placeholder='KK-2027-01'></div>";
@@ -120,12 +119,12 @@ foreach ($iterator as $row) {
     echo "<td>" . plugin_departmentassets_inventory_escape($labels[$row['status']] ?? $row['status']) . "</td>";
     echo "<td>" . plugin_departmentassets_inventory_escape($row['snapshot_at'] ?: '—') . "</td><td class='text-nowrap'>";
     if ($canManage && $row['status'] === 'draft') {
-        echo "<form method='post' class='d-inline'>" . Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken()]);
+        echo "<form method='post' class='d-inline'>" . Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]);
         echo Html::hidden('inventory_id', ['value' => (int) $row['id']]);
         echo "<button class='btn btn-sm btn-primary' name='create_snapshot' value='1' onclick=\"return confirm('Chốt snapshot theo phạm vi Entity đang chọn?');\">Chốt danh sách</button></form> ";
     }
     if ($canManage && $row['status'] === 'open') {
-        echo "<form method='post' class='d-inline'>" . Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken()]);
+        echo "<form method='post' class='d-inline'>" . Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]);
         echo Html::hidden('inventory_id', ['value' => (int) $row['id']]);
         echo "<button class='btn btn-sm btn-warning' name='lock_inventory' value='1' onclick=\"return confirm('Khóa kỳ kiểm kê này?');\">Khóa kỳ</button></form>";
     }
