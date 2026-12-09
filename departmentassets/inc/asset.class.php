@@ -164,7 +164,7 @@ class PluginDepartmentassetsAsset
     /**
      * Đọc tài sản thuộc các Entity mà người dùng được phép truy cập.
      */
-    private static function getRowsForItemtype($itemtype)
+    private static function getRowsForItemtype($itemtype, &$deniedCount = null)
     {
         global $DB;
 
@@ -210,6 +210,9 @@ class PluginDepartmentassetsAsset
 
         foreach ($iterator as $row) {
             if (!self::canReadItem($itemtype, (int) $row['id'])) {
+                if ($deniedCount !== null) {
+                    $deniedCount++;
+                }
                 continue;
             }
             $rows[] = [
@@ -291,7 +294,7 @@ class PluginDepartmentassetsAsset
     /**
      * Lấy toàn bộ tài sản Core và Generic Objects.
      */
-    public static function getAssets()
+    public static function getAssets($requireAllReadable = false)
     {
         $itemtypes = array_unique(array_merge(
             self::getCoreItemtypes(),
@@ -299,13 +302,20 @@ class PluginDepartmentassetsAsset
         ));
 
         $assets = [];
+        $deniedCount = 0;
 
         foreach ($itemtypes as $itemtype) {
-            $rows = self::getRowsForItemtype($itemtype);
+            $rows = self::getRowsForItemtype($itemtype, $requireAllReadable ? $deniedCount : null);
 
             foreach ($rows as $row) {
                 $assets[] = $row;
             }
+        }
+
+        if ($requireAllReadable && $deniedCount > 0) {
+            throw new RuntimeException(
+                'Inventory snapshot blocked: one or more assets are not readable under the active GLPI profile.'
+            );
         }
 
         usort($assets, function ($a, $b) {
