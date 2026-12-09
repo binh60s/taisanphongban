@@ -167,7 +167,11 @@ class PluginDepartmentassetsInventory
     {
         global $DB;
         $inventoryId = (int) $inventoryId;
-        if ($inventoryId <= 0 || !Session::getLoginUserID()) {
+        if (
+            $inventoryId <= 0
+            || !Session::getLoginUserID()
+            || !Session::haveRight('config', UPDATE)
+        ) {
             return false;
         }
 
