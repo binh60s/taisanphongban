@@ -3,25 +3,11 @@
 include('../../../inc/includes.php');
 
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $csrf = $_POST['_glpi_csrf_token'] ?? '';
-
-    Toolbox::logInFile(
-        'departmentassets-debug',
-        sprintf(
-            "EARLY token_present=%d session_match=%d token_count=%d\n",
-            (is_string($csrf) && $csrf !== '') ? 1 : 0,
-            (is_string($csrf) && $csrf !== ''
-                && isset($_SESSION['glpicsrftokens'][$csrf])) ? 1 : 0,
-            isset($_SESSION['glpicsrftokens'])
-                ? count($_SESSION['glpicsrftokens'])
-                : 0
-        )
-    );
-}
-
-
 Session::checkCentralAccess();
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    Session::checkCSRF($_POST);
+}
 
 require_once(__DIR__ . '/../inc/asset.class.php');
 require_once(__DIR__ . '/../inc/preference.class.php');
@@ -152,37 +138,6 @@ $message = '';
 /*
  * Lưu cấu hình cột của tài khoản hiện tại.
  */
-
-$csrf = $_POST['_glpi_csrf_token'] ?? '';
-$csrfExists = is_string($csrf)
-    && $csrf !== ''
-    && isset($_SESSION['glpicsrftokens'][$csrf]);
-
-$postedHash = is_string($csrf) && $csrf !== ''
-    ? hash('sha256', $csrf)
-    : '';
-
-$expectedHash = $_SESSION['departmentassets_form_csrf_hash'] ?? '';
-
-$sameAsForm = (
-    $postedHash !== ''
-    && $expectedHash !== ''
-    && hash_equals($expectedHash, $postedHash)
-);
-
-Toolbox::logInFile(
-    'departmentassets-debug',
-    sprintf(
-        "token_present=%d session_match=%d posted_matches_form=%d token_count=%d\n",
-        ($csrf !== '' ? 1 : 0),
-        ($csrfExists ? 1 : 0),
-        ($sameAsForm ? 1 : 0),
-        isset($_SESSION['glpicsrftokens'])
-            ? count($_SESSION['glpicsrftokens'])
-            : 0
-    )
-);
-
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_columns'])) {
 
