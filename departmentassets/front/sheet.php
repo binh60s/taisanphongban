@@ -94,7 +94,17 @@ echo "</div></div></div>";
 
 echo "<div class='card'><div class='card-header d-flex align-items-center justify-content-between'><strong>Tài sản trong Sheet</strong><span class='text-muted'>" . count($assets) . " bản ghi snapshot</span></div>";
 echo "<div class='table-responsive'><table class='table table-hover table-striped mb-0' style='min-width:1250px;'>";
-echo "<thead><tr><th>#</th><th>Loại</th><th>Tên tài sản (snapshot)</th><th>Serial</th><th>Other serial</th><th>Entity tài sản</th><th>Người sử dụng</th><th>Vị trí</th><th>Kết quả</th></tr></thead><tbody>";
+echo "<thead><tr>";
+echo "<th>#</th>";
+echo "<th data-sort-index='1' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Loại <span class='sheet-sort-indicator'>↕</span></th>";
+echo "<th data-sort-index='2' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Vị trí <span class='sheet-sort-indicator'>↕</span></th>";
+echo "<th data-sort-index='3' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Tên tài sản (snapshot) <span class='sheet-sort-indicator'>↕</span></th>";
+echo "<th data-sort-index='4' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Serial <span class='sheet-sort-indicator'>↕</span></th>";
+echo "<th data-sort-index='5' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Other serial <span class='sheet-sort-indicator'>↕</span></th>";
+echo "<th data-sort-index='6' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Entity tài sản <span class='sheet-sort-indicator'>↕</span></th>";
+echo "<th data-sort-index='7' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Người sử dụng <span class='sheet-sort-indicator'>↕</span></th>";
+echo "<th data-sort-index='8' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Kết quả <span class='sheet-sort-indicator'>↕</span></th>";
+echo "</tr></thead><tbody>";
 if (!$assets) {
     echo "<tr><td colspan='9' class='text-center text-muted py-4'>Sheet chưa có tài sản snapshot.</td></tr>";
 } else {
@@ -108,19 +118,100 @@ if (!$assets) {
             : '—';
         $assetEntityName = Dropdown::getDropdownName('glpi_entities', (int) $asset['asset_entities_id']);
         $resultStatus = $result['result_status'] ?? 'missing_result';
-        echo "<tr>";
-        echo "<td>" . $index . "</td>";
+        echo "<tr class='sheet-asset-row'>";
+        echo "<td class='sheet-row-number'>" . $index . "</td>";
         echo "<td>" . plugin_departmentassets_sheet_escape($asset['itemtype']) . "</td>";
+        echo "<td>" . plugin_departmentassets_sheet_escape($locationName) . "</td>";
         echo "<td><strong>" . plugin_departmentassets_sheet_escape($asset['snapshot_name']) . "</strong></td>";
         echo "<td>" . plugin_departmentassets_sheet_escape($asset['snapshot_serial'] ?: '—') . "</td>";
         echo "<td>" . plugin_departmentassets_sheet_escape($asset['snapshot_otherserial'] ?: '—') . "</td>";
         echo "<td>" . plugin_departmentassets_sheet_escape($assetEntityName) . "</td>";
         echo "<td>" . plugin_departmentassets_sheet_escape($userName) . "</td>";
-        echo "<td>" . plugin_departmentassets_sheet_escape($locationName) . "</td>";
         echo "<td>" . plugin_departmentassets_sheet_escape(plugin_departmentassets_sheet_status($resultStatus)) . "</td>";
         echo "</tr>";
     }
 }
 echo "</tbody></table></div></div>";
 echo "</div>";
+
+echo <<<'HTML'
+<script>
+(function () {
+    const table = document.querySelector('.table-responsive table');
+    if (!table) {
+        return;
+    }
+
+    const tbody = table.querySelector('tbody');
+    const headers = table.querySelectorAll('thead th[data-sort-index]');
+
+    if (!tbody || !headers.length) {
+        return;
+    }
+
+    const collator = new Intl.Collator('vi', {
+        numeric: true,
+        sensitivity: 'base'
+    });
+
+    function sortTable(header) {
+        const columnIndex = Number(header.dataset.sortIndex);
+        const currentDirection = header.dataset.sortDirection;
+        const direction = currentDirection === 'asc' ? 'desc' : 'asc';
+
+        const rows = Array.from(
+            tbody.querySelectorAll('tr.sheet-asset-row')
+        );
+
+        rows.sort(function (rowA, rowB) {
+            const valueA = rowA.cells[columnIndex].textContent.trim();
+            const valueB = rowB.cells[columnIndex].textContent.trim();
+
+            return collator.compare(valueA, valueB) *
+                (direction === 'asc' ? 1 : -1);
+        });
+
+        rows.forEach(function (row, index) {
+            tbody.appendChild(row);
+            row.querySelector('.sheet-row-number').textContent = index + 1;
+        });
+
+        headers.forEach(function (item) {
+            item.dataset.sortDirection = '';
+            item.setAttribute('aria-sort', 'none');
+
+            const indicator = item.querySelector('.sheet-sort-indicator');
+            if (indicator) {
+                indicator.textContent = '↕';
+            }
+        });
+
+        header.dataset.sortDirection = direction;
+        header.setAttribute(
+            'aria-sort',
+            direction === 'asc' ? 'ascending' : 'descending'
+        );
+
+        const indicator = header.querySelector('.sheet-sort-indicator');
+        if (indicator) {
+            indicator.textContent = direction === 'asc' ? '↑' : '↓';
+        }
+    }
+
+    headers.forEach(function (header) {
+        header.addEventListener('click', function () {
+            sortTable(header);
+        });
+
+        header.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                sortTable(header);
+            }
+        });
+    });
+})();
+</script>
+HTML;
+
 Html::footer();
