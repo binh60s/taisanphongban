@@ -199,7 +199,7 @@ class PluginDepartmentassetsInventory
                 ['status' => 'snapshotting', 'date_mod' => date('Y-m-d H:i:s')],
                 ['id' => $inventoryId, 'status' => 'draft']
             );
-            if (!$claimed || (int) $DB->affected_rows !== 1) {
+            if (!$claimed || (int) $DB->affectedRows() !== 1) {
                 $DB->rollBack();
                 return false;
             }
