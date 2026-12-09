@@ -19,8 +19,10 @@ Bổ sung module kiểm kê cho plugin GLPI 10.0.x. Không thay thế danh sách
 
 1. Sao lưu database GLPI.
 2. Cập nhật plugin vào thư mục plugins/departmentassets.
-3. Vì plugin đang từ bản 1.0.0 lên 1.1.0, hãy vào Setup > Plugins, chọn Uninstall rồi Install lại. Hook uninstall mới chỉ giữ nguyên bảng dữ liệu; không xóa preferences hoặc hồ sơ kiểm kê. Không thao tác nếu chưa có bản sao lưu.
-4. Mở Tools > Quản lý kiểm kê.
+3. Với bản 1.0.11, vào Setup > Plugins, chọn Uninstall rồi Install lại để chạy nâng cấp schema. Hook uninstall giữ nguyên dữ liệu; thao tác cài đặt sẽ thêm thông tin lưu ở cấp Sheet và chuyển kết quả cũ sang Boolean. Không thao tác nếu chưa có bản sao lưu.
+4. Kết quả cũ được chuyển theo quy tắc: found/checked = 1 (Có); các trạng thái còn lại = 0 (Không). Dữ liệu hiện tại của hệ thống TS24 đã được kiểm tra gồm 584 dòng pending, vì vậy cả 584 dòng sẽ thành 0 (Không). Không còn trạng thái Chưa kiểm.
+5. Mỗi Sheet có một nút SAVE để lưu toàn bộ checkbox và ghi chú trong một transaction. Người lưu và thời điểm lưu gần nhất được ghi ở cấp Sheet.
+6. Mở Tools > Quản lý kiểm kê.
 5. Tạo đợt ở phạm vi Entity phù hợp. Khi chốt snapshot toàn công ty, người thao tác phải chọn Root entity và có quyền truy cập đệ quy đến các phòng ban cần kiểm kê.
 6. Kiểm tra số lượng và phạm vi phiếu trước khi triển khai kiểm kê thực tế.
 
