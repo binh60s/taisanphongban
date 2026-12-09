@@ -6,7 +6,9 @@ global $DB, $CFG_GLPI;
 
 function plugin_departmentassets_sheet_escape($value)
 {
-    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    // Decode pre-escaped GLPI dropdown/entity labels once, then escape safely for HTML.
+    $value = html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
 function plugin_departmentassets_sheet_status($status)
@@ -83,15 +85,15 @@ echo "<div class='d-flex align-items-center justify-content-between flex-wrap ga
 echo "<div><h2>Danh sách tài sản kiểm kê</h2><div class='text-muted'>" . plugin_departmentassets_sheet_escape($inventory['code']) . " · " . plugin_departmentassets_sheet_escape($sheet['name']) . "</div></div>";
 echo "<a class='btn btn-secondary' href='" . plugin_departmentassets_sheet_escape($baseUrl . 'inventory.php?id=' . $inventoryId) . "'>Quay lại chi tiết đợt</a></div>";
 
-echo "<div class='card mb-3'><div class='card-body'><div class='row g-3'>";
-echo "<div class='col-md-5'><div class='text-muted small'>Đợt kiểm kê</div><strong>" . plugin_departmentassets_sheet_escape($inventory['name']) . "</strong></div>";
-echo "<div class='col-md-3'><div class='text-muted small'>Sheet / Entity</div><strong>" . plugin_departmentassets_sheet_escape($entityName) . "</strong></div>";
-echo "<div class='col-md-2'><div class='text-muted small'>Số tài sản</div><strong>" . count($assets) . "</strong></div>";
-echo "<div class='col-md-2'><div class='text-muted small'>Snapshot</div><strong>" . plugin_departmentassets_sheet_escape($inventory['snapshot_at'] ?: '—') . "</strong></div>";
+echo "<div class='card mb-3'><div class='card-body'><div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem;align-items:start;'>";
+echo "<div style='min-width:0;overflow-wrap:anywhere;'><div class='text-muted small'>Đợt kiểm kê</div><strong>" . plugin_departmentassets_sheet_escape($inventory['name']) . "</strong></div>";
+echo "<div style='min-width:0;overflow-wrap:anywhere;'><div class='text-muted small'>Sheet / Entity</div><strong>" . plugin_departmentassets_sheet_escape($entityName) . "</strong></div>";
+echo "<div style='min-width:0;overflow-wrap:anywhere;'><div class='text-muted small'>Số tài sản</div><strong>" . count($assets) . "</strong></div>";
+echo "<div style='min-width:0;overflow-wrap:anywhere;'><div class='text-muted small'>Snapshot</div><strong>" . plugin_departmentassets_sheet_escape($inventory['snapshot_at'] ?: '—') . "</strong></div>";
 echo "</div></div></div>";
 
 echo "<div class='card'><div class='card-header d-flex align-items-center justify-content-between'><strong>Tài sản trong Sheet</strong><span class='text-muted small'>" . count($assets) . " bản ghi snapshot</span></div>";
-echo "<div class='table-responsive'><table class='table table-hover table-striped mb-0'>";
+echo "<div class='table-responsive'><table class='table table-hover table-striped mb-0' style='min-width:1050px;'>";
 echo "<thead><tr><th>#</th><th>Loại</th><th>Tên tài sản (snapshot)</th><th>Serial</th><th>Other serial</th><th>Entity tài sản</th><th>Người sử dụng</th><th>Vị trí</th><th>Kết quả</th></tr></thead><tbody>";
 if (!$assets) {
     echo "<tr><td colspan='9' class='text-center text-muted py-4'>Sheet chưa có tài sản snapshot.</td></tr>";
