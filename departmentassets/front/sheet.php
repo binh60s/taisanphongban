@@ -24,7 +24,7 @@ function plugin_departmentassets_sheet_status($status)
 
 $sheetId = (int) ($_GET['id'] ?? $_POST['sheet_id'] ?? 0);
 $sheet = $sheetId > 0 ? $DB->request([
-    'SELECT' => ['id', 'inventories_id', 'entities_id', 'name', 'status'],
+    'SELECT' => ['id', 'inventories_id', 'entities_id', 'name', 'status', 'checked_by', 'checked_at'],
     'FROM' => 'glpi_plugin_departmentassets_inventory_sheets',
     'WHERE' => ['id' => $sheetId],
     'LIMIT' => 1,
