@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $message = 'Tên đợt và mã đợt là bắt buộc. Mã chỉ gồm A-Z, 0-9, dấu gạch ngang hoặc gạch dưới.';
         } else {
             $now = date('Y-m-d H:i:s');
-            $id = $DB->insert('glpi_plugin_departmentassets_inventories', [
+            $inventoryInsert = $DB->insert('glpi_plugin_departmentassets_inventories', [
                 'name' => $name,
                 'code' => $code,
                 'entities_id' => (int) ($_SESSION['glpiactive_entity'] ?? 0),
@@ -42,11 +42,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'date_creation' => $now,
                 'date_mod' => $now,
             ]);
-            if ($id) {
-                PluginDepartmentassetsInventory::log($id, 'created', 'Tạo đợt kiểm kê.');
-                Html::redirect($CFG_GLPI['root_doc'] . '/plugins/departmentassets/front/inventories.php');
+
+            if ($inventoryInsert) {
+                $id = (int) $DB->insertId();
+                if ($id > 0) {
+                    PluginDepartmentassetsInventory::log($id, 'created', 'Tạo đợt kiểm kê.');
+                    Html::redirect($CFG_GLPI['root_doc'] . '/plugins/departmentassets/front/inventories.php');
+                }
+                $message = 'Đợt đã được tạo nhưng không lấy được ID bản ghi. Kiểm tra nhật ký hệ thống.';
             } else {
-                $message = 'Không tạo được đợt. Kiểm tra mã đợt có bị trùng hay không.';
+                $message = 'Không tạo được đợt. MariaDB error '
+                    . $DB->errno() . ': ' . $DB->error();
             }
         }
     }
