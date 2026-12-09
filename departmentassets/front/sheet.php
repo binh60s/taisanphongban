@@ -54,87 +54,6 @@ if (!$inventory) {
 $message = '';
 $messageType = 'info';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_asset_result'])) {
-    // Re-check both permissions and inventory state on every save request.
-    if (!Session::haveAccessToEntity((int) $sheet['entities_id'])) {
-        Html::displayErrorAndDie(__('You do not have permission to perform this action.'));
-    }
-
-    $currentInventory = $DB->request([
-        'SELECT' => ['id', 'status'],
-        'FROM' => 'glpi_plugin_departmentassets_inventories',
-        'WHERE' => ['id' => $inventoryId],
-        'LIMIT' => 1,
-    ])->current();
-
-    if (!$currentInventory || $currentInventory['status'] !== 'open') {
-        $message = 'Đợt kiểm kê đã khóa hoặc không còn ở trạng thái Đang kiểm kê. Không thể lưu thay đổi.';
-        $messageType = 'warning';
-    } else {
-        $assetId = (int) $_POST['save_asset_result'];
-        $asset = $DB->request([
-            'SELECT' => ['id'],
-            'FROM' => 'glpi_plugin_departmentassets_inventory_assets',
-            'WHERE' => [
-                'id' => $assetId,
-                'inventories_id' => $inventoryId,
-                'sheets_id' => $sheetId,
-            ],
-            'LIMIT' => 1,
-        ])->current();
-
-        $postedStatus = (string) ($_POST['result_status'][$assetId] ?? '');
-        $allowedStatuses = ['pending', 'found', 'missing'];
-        if (!$asset) {
-            $message = 'Không tìm thấy tài sản thuộc Sheet này. Không có dữ liệu nào được lưu.';
-            $messageType = 'danger';
-        } elseif (!in_array($postedStatus, $allowedStatuses, true)) {
-            $message = 'Kết quả không hợp lệ. Vui lòng chọn Chưa kiểm, Có hoặc Không.';
-            $messageType = 'danger';
-        } else {
-            $note = trim((string) ($_POST['note'][$assetId] ?? ''));
-            $now = date('Y-m-d H:i:s');
-            $userId = (int) Session::getLoginUserID();
-            $resultRow = $DB->request([
-                'SELECT' => ['id'],
-                'FROM' => 'glpi_plugin_departmentassets_inventory_results',
-                'WHERE' => ['inventory_assets_id' => $assetId],
-                'LIMIT' => 1,
-            ])->current();
-
-            $values = [
-                'result_status' => $postedStatus,
-                'note' => $note,
-                'checked_by' => $postedStatus === 'pending' ? 0 : $userId,
-                'checked_at' => $postedStatus === 'pending' ? null : $now,
-                'date_mod' => $now,
-            ];
-
-            if ($resultRow) {
-                $saved = $DB->update(
-                    'glpi_plugin_departmentassets_inventory_results',
-                    $values,
-                    ['inventory_assets_id' => $assetId]
-                );
-            } else {
-                $values['inventory_assets_id'] = $assetId;
-                $saved = $DB->insert('glpi_plugin_departmentassets_inventory_results', $values);
-            }
-
-            if ($saved) {
-                Html::redirect($CFG_GLPI['root_doc'] . '/plugins/departmentassets/front/sheet.php?id=' . $sheetId . '&saved=1');
-            }
-            $message = 'Không lưu được kết quả. MariaDB error ' . $DB->errno() . ': ' . $DB->error();
-            $messageType = 'danger';
-        }
-    }
-}
-
-if (isset($_GET['saved']) && $_GET['saved'] === '1') {
-    $message = 'Đã lưu kết quả kiểm kê và cập nhật người/thời điểm lưu gần nhất.';
-    $messageType = 'success';
-}
-
 $assets = [];
 foreach ($DB->request([
     'SELECT' => ['id', 'itemtype', 'items_id', 'asset_entities_id', 'users_id', 'locations_id', 'snapshot_name', 'snapshot_serial', 'snapshot_otherserial'],
@@ -148,16 +67,147 @@ foreach ($DB->request([
     $assets[(int) $asset['id']] = $asset;
 }
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sheet_save'])) {
+    if (!Session::haveAccessToEntity((int) $sheet['entities_id'])) {
+        Html::displayErrorAndDie(__('You do not have permission to perform this action.'));
+    }
+
+    $currentInventory = $DB->request([
+        'SELECT' => ['id', 'status'],
+        'FROM' => 'glpi_plugin_departmentassets_inventories',
+        'WHERE' => ['id' => $inventoryId],
+        'LIMIT' => 1,
+    ])->current();
+
+    $markers = $_POST['asset_marker'] ?? [];
+    $notes = $_POST['note'] ?? [];
+    $presentValues = $_POST['is_present'] ?? [];
+    $validSubmission = is_array($markers)
+        && is_array($notes)
+        && is_array($presentValues)
+        && count($markers) === count($assets);
+
+    if (!$currentInventory || $currentInventory['status'] !== 'open') {
+        $message = 'Đợt kiểm kê đã khóa hoặc không còn ở trạng thái Đang kiểm kê. Không thể lưu thay đổi.';
+        $messageType = 'warning';
+    } elseif ((int) ($_POST['sheet_id'] ?? 0) !== $sheetId || !$validSubmission) {
+        $message = 'Dữ liệu gửi lên không đầy đủ hoặc không hợp lệ. Không có thay đổi nào được lưu.';
+        $messageType = 'danger';
+    } else {
+        foreach ($assets as $assetId => $assetRow) {
+            if (!isset($markers[$assetId]) || !is_scalar($markers[$assetId])) {
+                $validSubmission = false;
+                break;
+            }
+            if (isset($notes[$assetId]) && !is_scalar($notes[$assetId])) {
+                $validSubmission = false;
+                break;
+            }
+            if (isset($presentValues[$assetId]) && (string) $presentValues[$assetId] !== '1') {
+                $validSubmission = false;
+                break;
+            }
+        }
+
+        if (!$validSubmission) {
+            $message = 'Dữ liệu của một hoặc nhiều tài sản không hợp lệ. Không có thay đổi nào được lưu.';
+            $messageType = 'danger';
+        } else {
+            $now = date('Y-m-d H:i:s');
+            $userId = (int) Session::getLoginUserID();
+            $transactionStarted = false;
+            try {
+                $DB->beginTransaction();
+                $transactionStarted = true;
+
+                foreach ($assets as $assetId => $assetRow) {
+                    $resultValues = [
+                        'is_present' => isset($presentValues[$assetId]) ? 1 : 0,
+                        'note' => trim((string) ($notes[$assetId] ?? '')),
+                        'date_mod' => $now,
+                    ];
+                    $existing = $DB->request([
+                        'SELECT' => ['id'],
+                        'FROM' => 'glpi_plugin_departmentassets_inventory_results',
+                        'WHERE' => ['inventory_assets_id' => $assetId],
+                        'LIMIT' => 1,
+                    ])->current();
+
+                    if ($existing) {
+                        $saved = $DB->update(
+                            'glpi_plugin_departmentassets_inventory_results',
+                            $resultValues,
+                            ['inventory_assets_id' => $assetId]
+                        );
+                    } else {
+                        $resultValues['inventory_assets_id'] = $assetId;
+                        $saved = $DB->insert(
+                            'glpi_plugin_departmentassets_inventory_results',
+                            $resultValues
+                        );
+                    }
+
+                    if (!$saved) {
+                        throw new RuntimeException(
+                            'Lỗi lưu tài sản #' . $assetId . ': '
+                            . $DB->errno() . ' ' . $DB->error()
+                        );
+                    }
+                }
+
+                if (!$DB->update('glpi_plugin_departmentassets_inventory_sheets', [
+                    'checked_by' => $userId,
+                    'checked_at' => $now,
+                ], ['id' => $sheetId])) {
+                    throw new RuntimeException(
+                        'Lỗi cập nhật thông tin lưu Sheet: '
+                        . $DB->errno() . ' ' . $DB->error()
+                    );
+                }
+
+                $DB->commit();
+                $transactionStarted = false;
+                Html::redirect(
+                    $CFG_GLPI['root_doc']
+                    . '/plugins/departmentassets/front/sheet.php?id='
+                    . $sheetId . '&saved=1'
+                );
+            } catch (Throwable $e) {
+                if ($transactionStarted) {
+                    $DB->rollBack();
+                }
+                Toolbox::logInFile(
+                    'departmentassets',
+                    'Sheet save failed for sheet ' . $sheetId . ': '
+                    . $e->getMessage() . PHP_EOL
+                );
+                $message = 'Không lưu được Sheet. Toàn bộ thay đổi đã được hủy. '
+                    . 'Chi tiết: ' . $e->getMessage();
+                $messageType = 'danger';
+            }
+        }
+    }
+}
+
+if (isset($_GET['saved']) && $_GET['saved'] === '1') {
+    $message = 'Đã lưu toàn bộ Sheet và cập nhật người/thời điểm lưu.';
+    $messageType = 'success';
+}
+
 $results = [];
 if ($assets) {
     foreach ($DB->request([
-        'SELECT' => ['inventory_assets_id', 'result_status', 'note', 'checked_by', 'checked_at'],
+        'SELECT' => ['inventory_assets_id', 'is_present', 'note'],
         'FROM' => 'glpi_plugin_departmentassets_inventory_results',
         'WHERE' => ['inventory_assets_id' => array_keys($assets)],
     ]) as $result) {
         $results[(int) $result['inventory_assets_id']] = $result;
     }
 }
+
+$checkedBy = (int) ($sheet['checked_by'] ?? 0);
+$checkedByName = $checkedBy > 0 ? getUserName($checkedBy) : '—';
+$checkedAt = $sheet['checked_at'] ?? '—';
 
 $baseUrl = $CFG_GLPI['root_doc'] . '/plugins/departmentassets/front/';
 $entityName = Dropdown::getDropdownName('glpi_entities', (int) $sheet['entities_id']);
@@ -179,12 +229,14 @@ echo "<div style='flex:1 1 220px;min-width:220px;overflow-wrap:anywhere;'><div c
 echo "<div style='flex:1 1 220px;min-width:220px;overflow-wrap:anywhere;'><div class='text-muted'>Sheet / Entity</div><strong>" . plugin_departmentassets_sheet_escape($entityName) . "</strong></div>";
 echo "<div style='flex:1 1 220px;min-width:220px;overflow-wrap:anywhere;'><div class='text-muted'>Số tài sản</div><strong>" . count($assets) . "</strong></div>";
 echo "<div style='flex:1 1 220px;min-width:220px;overflow-wrap:anywhere;'><div class='text-muted'>Snapshot</div><strong>" . plugin_departmentassets_sheet_escape($inventory['snapshot_at'] ?: '—') . "</strong></div>";
+echo "<div style='flex:1 1 220px;min-width:220px;overflow-wrap:anywhere;'><div class='text-muted'>Người lưu Sheet gần nhất</div><strong>" . plugin_departmentassets_sheet_escape($checkedByName) . "</strong></div>";
+echo "<div style='flex:1 1 220px;min-width:220px;overflow-wrap:anywhere;'><div class='text-muted'>Thời điểm lưu gần nhất</div><strong>" . plugin_departmentassets_sheet_escape($checkedAt ?: '—') . "</strong></div>";
 echo "<div style='flex:1 1 220px;min-width:220px;overflow-wrap:anywhere;'><div class='text-muted'>Trạng thái</div><strong>" . ($isEditable ? 'Đang kiểm kê – được phép cập nhật' : 'Đã khóa – chỉ xem') . "</strong></div>";
 echo "</div></div></div>";
 
 echo "<div class='card'><div class='card-header d-flex align-items-center justify-content-between'><strong>Tài sản trong Sheet</strong><span class='text-muted'>" . count($assets) . " bản ghi snapshot</span></div>";
 if ($isEditable && $assets) {
-    echo "<form method='post'>";
+    echo "<form id='inventory-sheet-form' method='post'>";
     echo Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]);
     echo Html::hidden('sheet_id', ['value' => $sheetId]);
 }
@@ -198,17 +250,12 @@ echo "<th data-sort-index='4' tabindex='0' role='button' style='cursor:pointer;w
 echo "<th data-sort-index='5' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Other serial <span class='sheet-sort-indicator'>↕</span></th>";
 echo "<th data-sort-index='6' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Entity tài sản <span class='sheet-sort-indicator'>↕</span></th>";
 echo "<th data-sort-index='7' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Người sử dụng <span class='sheet-sort-indicator'>↕</span></th>";
-echo "<th data-sort-index='8' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Kết quả <span class='sheet-sort-indicator'>↕</span></th>";
+echo "<th data-sort-index='8' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Kết quả kiểm kê <span class='sheet-sort-indicator'>↕</span></th>";
 echo "<th style='min-width:260px;'>Ghi chú</th>";
-echo "<th style='min-width:150px;'>Người cập nhật gần nhất</th>";
-echo "<th style='min-width:155px;'>Thời điểm cập nhật gần nhất</th>";
-if ($isEditable) {
-    echo "<th>Thao tác</th>";
-}
 echo "</tr></thead><tbody>";
 
 if (!$assets) {
-    echo "<tr><td colspan='" . ($isEditable ? 13 : 12) . "' class='text-center text-muted py-4'>Sheet chưa có tài sản snapshot.</td></tr>";
+    echo "<tr><td colspan='10' class='text-center text-muted py-4'>Sheet chưa có tài sản snapshot.</td></tr>";
 } else {
     $index = 0;
     foreach ($assets as $assetId => $asset) {
@@ -219,11 +266,8 @@ if (!$assets) {
             ? Dropdown::getDropdownName('glpi_locations', (int) $asset['locations_id'])
             : '—';
         $assetEntityName = Dropdown::getDropdownName('glpi_entities', (int) $asset['asset_entities_id']);
-        $resultStatus = $result['result_status'] ?? 'pending';
+        $isPresent = (int) ($result['is_present'] ?? 0) === 1;
         $note = (string) ($result['note'] ?? '');
-        $checkedBy = (int) ($result['checked_by'] ?? 0);
-        $checkedByName = $checkedBy > 0 ? getUserName($checkedBy) : '—';
-        $checkedAt = $result['checked_at'] ?? '—';
 
         echo "<tr class='sheet-asset-row'>";
         echo "<td class='sheet-row-number'>" . $index . "</td>";
@@ -234,16 +278,14 @@ if (!$assets) {
         echo "<td>" . plugin_departmentassets_sheet_escape($asset['snapshot_otherserial'] ?: '—') . "</td>";
         echo "<td>" . plugin_departmentassets_sheet_escape($assetEntityName) . "</td>";
         echo "<td>" . plugin_departmentassets_sheet_escape($userName) . "</td>";
-        echo "<td data-sort-value='" . plugin_departmentassets_sheet_escape(plugin_departmentassets_sheet_status($resultStatus)) . "'>";
+        echo "<td data-sort-value='" . ($isPresent ? '1' : '0') . "'>";
         if ($isEditable) {
-            echo "<select class='form-select form-select-sm' name='result_status[" . $assetId . "]' aria-label='Kết quả kiểm kê'>";
-            foreach (['pending' => 'Chưa kiểm', 'found' => 'Có', 'missing' => 'Không'] as $value => $label) {
-                $selected = $resultStatus === $value ? ' selected' : '';
-                echo "<option value='" . $value . "'" . $selected . ">" . $label . "</option>";
-            }
-            echo "</select>";
+            echo "<input type='hidden' name='asset_marker[" . $assetId . "]' value='1'>";
+            echo "<div class='form-check d-flex justify-content-center'>";
+            echo "<input class='form-check-input' type='checkbox' name='is_present[" . $assetId . "]' value='1' aria-label='Có tài sản'" . ($isPresent ? ' checked' : '') . ">";
+            echo "</div>";
         } else {
-            echo plugin_departmentassets_sheet_escape(plugin_departmentassets_sheet_status($resultStatus));
+            echo $isPresent ? 'Có' : 'Không';
         }
         echo "</td>";
         echo "<td>";
@@ -256,16 +298,14 @@ if (!$assets) {
             }
         }
         echo "</td>";
-        echo "<td>" . plugin_departmentassets_sheet_escape($checkedByName) . "</td>";
-        echo "<td>" . plugin_departmentassets_sheet_escape($checkedAt ?: '—') . "</td>";
-        if ($isEditable) {
-            echo "<td class='text-nowrap'><button class='btn btn-sm btn-primary' type='submit' name='save_asset_result' value='" . $assetId . "'>Lưu dòng</button></td>";
-        }
         echo "</tr>";
     }
 }
 echo "</tbody></table></div>";
 if ($isEditable && $assets) {
+    echo "<div class='card-footer text-end'>";
+    echo "<button class='btn btn-primary px-4' type='submit' form='inventory-sheet-form' name='sheet_save' value='1'>SAVE</button>";
+    echo "</div>";
     echo "</form>";
 }
 echo "</div></div>";
