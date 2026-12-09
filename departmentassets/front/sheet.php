@@ -223,7 +223,7 @@ echo "<div style='flex:1 1 220px;min-width:220px;overflow-wrap:anywhere;'><div c
 echo "</div></div></div>";
 
 echo "<div class='card'><div class='card-header d-flex align-items-center justify-content-between'><strong>Tài sản trong Sheet</strong><span class='text-muted'>" . count($assets) . " bản ghi snapshot</span></div>";
-echo "<div class='px-3 pt-3 text-muted small'>Đánh dấu checkbox = Có tài sản; bỏ chọn = Không có tài sản. Nhấn SAVE để lưu toàn bộ Sheet.</div>";
+echo "<div class='px-3 pt-3 text-muted'>Đánh dấu checkbox = Có tài sản; bỏ chọn = Không có tài sản. Nhấn SAVE để lưu toàn bộ Sheet.</div>";
 if ($isEditable && $assets) {
     echo "<form id='inventory-sheet-form' method='post'>";
     echo Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]);
