@@ -32,6 +32,8 @@ class PluginDepartmentassetsInventory
             `name` varchar(255) NOT NULL,
             `status` varchar(20) NOT NULL DEFAULT 'open',
             `assigned_to` int unsigned NOT NULL DEFAULT 0,
+            `checked_by` int unsigned NOT NULL DEFAULT 0,
+            `checked_at` datetime DEFAULT NULL,
             `confirmed_by` int unsigned NOT NULL DEFAULT 0,
             `confirmed_at` datetime DEFAULT NULL,
             `date_creation` datetime DEFAULT NULL,
@@ -70,18 +72,16 @@ class PluginDepartmentassetsInventory
         $queries[] = "CREATE TABLE IF NOT EXISTS `glpi_plugin_departmentassets_inventory_results` (
             `id` int unsigned NOT NULL AUTO_INCREMENT,
             `inventory_assets_id` int unsigned NOT NULL,
-            `result_status` varchar(30) NOT NULL DEFAULT 'pending',
+            `is_present` tinyint(1) NOT NULL DEFAULT 0,
             `condition_status` varchar(30) NOT NULL DEFAULT '',
             `actual_location` varchar(255) NOT NULL DEFAULT '',
             `actual_user` varchar(255) NOT NULL DEFAULT '',
             `note` text,
-            `checked_by` int unsigned NOT NULL DEFAULT 0,
-            `checked_at` datetime DEFAULT NULL,
             `confirmed_by` int unsigned NOT NULL DEFAULT 0,
             `confirmed_at` datetime DEFAULT NULL,
             `date_mod` datetime DEFAULT NULL,
             PRIMARY KEY (`id`), UNIQUE KEY `uniq_asset_result` (`inventory_assets_id`),
-            KEY `result_status` (`result_status`)
+            KEY `is_present` (`is_present`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
         $queries[] = "CREATE TABLE IF NOT EXISTS `glpi_plugin_departmentassets_inventory_discoveries` (
             `id` int unsigned NOT NULL AUTO_INCREMENT,
@@ -145,6 +145,73 @@ class PluginDepartmentassetsInventory
         foreach ($queries as $query) {
             if (!$DB->queryOrDie($query, 'Create departmentassets inventory schema')) {
                 return false;
+            }
+        }
+
+        // Upgrade existing installations without dropping inventory history.
+        $sheetTable = 'glpi_plugin_departmentassets_inventory_sheets';
+        if (!$DB->fieldExists($sheetTable, 'checked_by')) {
+            if (!$DB->queryOrDie(
+                "ALTER TABLE `$sheetTable` ADD `checked_by` int unsigned NOT NULL DEFAULT 0 AFTER `assigned_to`",
+                'Add sheet-level checker'
+            )) {
+                return false;
+            }
+        }
+        if (!$DB->fieldExists($sheetTable, 'checked_at')) {
+            if (!$DB->queryOrDie(
+                "ALTER TABLE `$sheetTable` ADD `checked_at` datetime DEFAULT NULL AFTER `checked_by`",
+                'Add sheet-level check time'
+            )) {
+                return false;
+            }
+        }
+
+        $resultTable = 'glpi_plugin_departmentassets_inventory_results';
+        if ($DB->fieldExists($resultTable, 'result_status')) {
+            if (!$DB->fieldExists($resultTable, 'is_present')) {
+                if (!$DB->queryOrDie(
+                    "ALTER TABLE `$resultTable` ADD `is_present` tinyint(1) NOT NULL DEFAULT 0 AFTER `inventory_assets_id`",
+                    'Add Boolean inventory result'
+                )) {
+                    return false;
+                }
+                // Legacy pending/missing/discrepancy values become 0 (Không);
+                // found/checked become 1 (Có). The current production dataset
+                // was verified to contain only pending rows.
+                if (!$DB->queryOrDie(
+                    "UPDATE `$resultTable` SET `is_present` = CASE
+                        WHEN `result_status` IN ('found', 'checked') THEN 1
+                        ELSE 0
+                    END",
+                    'Migrate legacy inventory results'
+                )) {
+                    return false;
+                }
+            }
+            if (!$DB->queryOrDie(
+                "ALTER TABLE `$resultTable` DROP INDEX `result_status`, DROP COLUMN `result_status`",
+                'Remove legacy inventory result status'
+            )) {
+                return false;
+            }
+        } elseif (!$DB->fieldExists($resultTable, 'is_present')) {
+            if (!$DB->queryOrDie(
+                "ALTER TABLE `$resultTable` ADD `is_present` tinyint(1) NOT NULL DEFAULT 0 AFTER `inventory_assets_id`",
+                'Add Boolean inventory result'
+            )) {
+                return false;
+            }
+        }
+
+        foreach (['checked_by', 'checked_at'] as $legacyField) {
+            if ($DB->fieldExists($resultTable, $legacyField)) {
+                if (!$DB->queryOrDie(
+                    "ALTER TABLE `$resultTable` DROP COLUMN `$legacyField`",
+                    'Remove per-asset checker metadata'
+                )) {
+                    return false;
+                }
             }
         }
         return true;
