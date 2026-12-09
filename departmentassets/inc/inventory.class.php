@@ -261,17 +261,25 @@ class PluginDepartmentassetsInventory
                 }
 
                 if (!isset($sheets[$sheetEntity])) {
-                    $sheetId = $DB->insert('glpi_plugin_departmentassets_inventory_sheets', [
+                    $sheetInsert = $DB->insert('glpi_plugin_departmentassets_inventory_sheets', [
                         'inventories_id' => $inventoryId,
                         'entities_id' => $sheetEntity,
                         'name' => Dropdown::getDropdownName('glpi_entities', $sheetEntity),
                         'status' => 'open',
                         'date_creation' => $now,
                     ]);
-                    if (!$sheetId) {
-                        throw new RuntimeException('Cannot create inventory sheet.');
+                    if (!$sheetInsert) {
+                        throw new RuntimeException(
+                            'Cannot create inventory sheet. MariaDB error '
+                            . $DB->errno() . ': ' . $DB->error()
+                        );
                     }
-                    $sheets[$sheetEntity] = (int) $sheetId;
+
+                    $sheetId = (int) $DB->insertId();
+                    if ($sheetId <= 0) {
+                        throw new RuntimeException('Cannot retrieve created inventory sheet ID.');
+                    }
+                    $sheets[$sheetEntity] = $sheetId;
                 }
 
                 $snapshot = [
