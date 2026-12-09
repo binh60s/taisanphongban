@@ -398,7 +398,7 @@ class PluginDepartmentassetsInventory
                 }
                 if (!$DB->insert('glpi_plugin_departmentassets_inventory_results', [
                     'inventory_assets_id' => (int) $assetId,
-                    'result_status' => 'pending',
+                    'is_present' => 0,
                     'date_mod' => $now,
                 ])) {
                     $dbError = sprintf(
