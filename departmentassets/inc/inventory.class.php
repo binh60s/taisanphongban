@@ -601,6 +601,7 @@ class PluginDepartmentassetsInventory
         foreach ($DB->request([
             'SELECT' => ['id'],
             'FROM' => 'glpi_entities',
+            'WHERE' => getEntitiesRestrictCriteria('glpi_entities'),
             'ORDER' => 'completename ASC',
         ]) as $entityRow) {
             $entityId = (int) $entityRow['id'];
@@ -629,6 +630,13 @@ class PluginDepartmentassetsInventory
             $asset['exclusion_reason'] = $excludedAssets[$key]['reason'] ?? ($excludedSheets[$entityId]['reason'] ?? '');
             $byEntity[$entityId]['items'][] = $asset;
         }
+        foreach ($byEntity as $entityId => &$entitySummary) {
+            if (isset($excludedSheets[(int) $entityId])) {
+                $entitySummary['included'] = 0;
+                $entitySummary['excluded'] = $entitySummary['assets'];
+            }
+        }
+        unset($entitySummary);
         $conflicts = [];
         if ($DB->tableExists('glpi_computers_items')) {
             foreach ($DB->request([
