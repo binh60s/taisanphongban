@@ -99,7 +99,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new RuntimeException('Ngày hạn xử lý không hợp lệ.');
             }
             if ($assignedTo > 0) {
-                $userWhere = ['id' => $assignedTo];
+                $userWhere = getEntitiesRestrictCriteria('glpi_users');
+                $userWhere['id'] = $assignedTo;
                 if ($DB->fieldExists('glpi_users', 'is_active')) {
                     $userWhere['is_active'] = 1;
                 }
