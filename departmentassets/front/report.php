@@ -41,7 +41,7 @@ if (!$inventory) {
 
 $sheets = [];
 foreach ($DB->request([
-    'SELECT' => ['id', 'entities_id', 'name', 'status', 'assigned_to', 'checked_by', 'checked_at',
+    'SELECT' => ['id', 'entities_id', 'name', 'status', 'checked_by', 'checked_at',
         'confirmed_by', 'confirmed_at'],
     'FROM' => 'glpi_plugin_departmentassets_inventory_sheets',
     'WHERE' => ['inventories_id' => $inventoryId],
@@ -116,7 +116,7 @@ if (($_GET['export'] ?? '') === 'csv') {
     fputcsv($out, [
         'Mã đợt', 'Tên đợt', 'Trạng thái đợt', 'Thời điểm snapshot',
         'Người chốt đợt', 'Thời điểm chốt', 'Sheet / Phòng ban', 'Trạng thái Sheet',
-        'Người được phân công', 'Người lưu gần nhất', 'Thời điểm lưu',
+        'Người lưu gần nhất', 'Thời điểm lưu',
         'Người xác nhận', 'Thời điểm xác nhận', 'Loại tài sản',
         'Tên tài sản snapshot', 'Serial', 'Other serial', 'Entity tài sản',
         'Vị trí', 'Người sử dụng', 'Kết quả kiểm kê', 'Ghi chú'
@@ -133,7 +133,6 @@ if (($_GET['export'] ?? '') === 'csv') {
             $inventory['closed_at'] ?: '',
             $sheet['name'],
             $sheet['status'] === 'confirmed' ? 'Đã xác nhận' : 'Chờ xác nhận',
-            plugin_departmentassets_report_user($sheet['assigned_to']),
             plugin_departmentassets_report_user($sheet['checked_by']),
             $sheet['checked_at'] ?: '',
             plugin_departmentassets_report_user($sheet['confirmed_by']),
@@ -218,7 +217,7 @@ echo "</tbody></table></div></div>";
 echo "<div class='row mt-4 text-center' style='break-inside:avoid;'>";
 echo "<div class='col-md-4'><strong>Người lập / kiểm kê</strong><div style='height:90px;'></div><span>Họ tên, chữ ký</span></div>";
 echo "<div class='col-md-4'><strong>Trưởng phòng xác nhận</strong><div style='height:90px;'></div><span>Họ tên, chữ ký</span></div>";
-echo "<div class='col-md-4'><strong>Quản lý kiểm kê</strong><div style='height:90px;'></div><span>Họ tên, chữ ký</span></div>";
+echo "<div class='col-md-4'><strong>Trưởng ban kiểm kê</strong><div style='height:90px;'></div><span>Họ tên, chữ ký</span></div>";
 echo "</div>";
 echo "</div>";
 
