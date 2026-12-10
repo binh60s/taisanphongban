@@ -65,26 +65,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $message = 'Không thể chốt snapshot. Kiểm tra đợt còn ở trạng thái Nháp, Entity đang chọn và quyền đọc các tài sản trong phạm vi kiểm kê.';
     }
 
-    if (isset($_POST['lock_inventory'])) {
-        $inventoryId = (int) ($_POST['inventory_id'] ?? 0);
-        $inventoryScope = getEntitiesRestrictCriteria('glpi_plugin_departmentassets_inventories');
-        $inventoryScope['id'] = $inventoryId;
-        $row = $DB->request([
-            'SELECT' => ['id', 'status'],
-            'FROM' => 'glpi_plugin_departmentassets_inventories',
-            'WHERE' => $inventoryScope,
-            'LIMIT' => 1,
-        ])->current();
-        if ($row && $row['status'] === 'open') {
-            $now = date('Y-m-d H:i:s');
-            $DB->update('glpi_plugin_departmentassets_inventories', [
-                'status' => 'locked', 'locked_at' => $now, 'date_mod' => $now,
-            ], ['id' => $inventoryId]);
-            PluginDepartmentassetsInventory::log($inventoryId, 'locked', 'Khóa kỳ kiểm kê.');
-            Html::redirect($CFG_GLPI['root_doc'] . '/plugins/departmentassets/front/inventories.php');
-        }
-        $message = 'Chỉ có thể khóa đợt đang mở.';
-    }
 }
 
 Html::header('Quản lý kiểm kê', $_SERVER['PHP_SELF'], 'tools', 'departmentassets_inventory');
@@ -128,11 +108,6 @@ foreach ($iterator as $row) {
         echo "<form method='post' class='d-inline'>" . Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]);
         echo Html::hidden('inventory_id', ['value' => (int) $row['id']]);
         echo "<button class='btn btn-sm btn-primary' name='create_snapshot' value='1' onclick=\"return confirm('Chốt snapshot theo phạm vi Entity đang chọn?');\">Chốt danh sách</button></form> ";
-    }
-    if ($canManage && $row['status'] === 'open') {
-        echo "<form method='post' class='d-inline'>" . Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]);
-        echo Html::hidden('inventory_id', ['value' => (int) $row['id']]);
-        echo "<button class='btn btn-sm btn-warning' name='lock_inventory' value='1' onclick=\"return confirm('Khóa kỳ kiểm kê này?');\">Khóa kỳ</button></form>";
     }
     echo "</td></tr>";
 }
