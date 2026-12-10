@@ -468,4 +468,16 @@ if (!$actions) {
 echo "</tbody></table></div></div>";
 
 echo "</div>";
+echo <<<'HTML'
+<style>
+@media print {
+    #header, .navbar, .page-header, .btn, form { display: none !important; }
+    body { background: #fff !important; }
+    .container-fluid { width: 100% !important; max-width: none !important; }
+    .card { border: 1px solid #bbb !important; break-inside: avoid; }
+    .table-responsive { overflow: visible !important; }
+    table { font-size: 9pt !important; }
+}
+</style>
+HTML;
 Html::footer();
