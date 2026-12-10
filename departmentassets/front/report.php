@@ -30,7 +30,7 @@ $inventory = $inventoryId > 0 ? $DB->request([
     'FROM' => 'glpi_plugin_departmentassets_inventories',
     'WHERE' => ['id' => $inventoryId],
     'LIMIT' => 1,
-])->current();
+])->current() : null;
 
 if (!$inventory) {
     Html::displayNotFoundError();
