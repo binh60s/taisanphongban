@@ -286,7 +286,8 @@ echo "<div class='d-flex gap-2'>";
 if ($inventory['status'] === 'closed') {
     echo "<a class='btn btn-outline-success' href='" . plugin_departmentassets_detail_escape($baseUrl . 'post_inventory.php?id=' . $inventoryId) . "'>Xử lý sau kiểm kê</a>";
 }
-if ($inventory['status'] === 'draft' && $canManage) {
+if ($inventory['status'] === 'draft' && $canManage
+    && (int) ($_SESSION['glpiactive_entity'] ?? -1) === (int) $inventory['entities_id']) {
     echo "<a class='btn btn-primary' href='" . plugin_departmentassets_detail_escape($baseUrl . 'review.php?id=' . $inventoryId) . "'>Rà soát phạm vi Draft</a>";
 }
 echo "<a class='btn btn-outline-primary' href='" . plugin_departmentassets_detail_escape($baseUrl . 'report.php?id=' . $inventoryId) . "'>Báo cáo kiểm kê</a><a class='btn btn-secondary' href='inventories.php'>Quay lại danh sách đợt</a></div></div>";
