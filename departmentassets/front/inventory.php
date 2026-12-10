@@ -332,5 +332,36 @@ if (!$sheetRows) {
     }
 }
 echo "</tbody></table></div></div>";
+
+$actionLabels = [
+    'created' => 'Tạo đợt',
+    'snapshot_created' => 'Tạo snapshot',
+    'sheet_assigned' => 'Phân công Sheet',
+    'sheet_saved' => 'Lưu kết quả Sheet',
+    'sheet_confirmed' => 'Xác nhận Sheet',
+    'inventory_closed' => 'Chốt đợt',
+];
+$logs = $DB->request([
+    'SELECT' => ['id', 'sheets_id', 'users_id', 'action', 'details', 'date_creation'],
+    'FROM' => 'glpi_plugin_departmentassets_inventory_logs',
+    'WHERE' => ['inventories_id' => $inventoryId],
+    'ORDER' => 'date_creation DESC, id DESC',
+    'LIMIT' => 200,
+]);
+echo "<div class='card mt-3'><div class='card-header'><strong>Nhật ký hoạt động</strong><span class='text-muted ms-2'>Tối đa 200 thao tác gần nhất</span></div>";
+echo "<div class='table-responsive'><table class='table table-sm table-striped mb-0'><thead><tr><th>Thời điểm</th><th>Người thực hiện</th><th>Thao tác</th><th>Chi tiết</th></tr></thead><tbody>";
+$hasLogs = false;
+foreach ($logs as $log) {
+    $hasLogs = true;
+    $sheetLabel = (int) $log['sheets_id'] > 0 ? ' · Sheet #' . (int) $log['sheets_id'] : '';
+    echo "<tr><td class='text-nowrap'>" . plugin_departmentassets_detail_escape($log['date_creation']) . "</td>";
+    echo "<td>" . plugin_departmentassets_detail_escape(plugin_departmentassets_user_label($log['users_id'])) . "</td>";
+    echo "<td>" . plugin_departmentassets_detail_escape($actionLabels[$log['action']] ?? $log['action']) . plugin_departmentassets_detail_escape($sheetLabel) . "</td>";
+    echo "<td>" . plugin_departmentassets_detail_escape($log['details'] ?: '—') . "</td></tr>";
+}
+if (!$hasLogs) {
+    echo "<tr><td colspan='4' class='text-center text-muted'>Chưa có nhật ký.</td></tr>";
+}
+echo "</tbody></table></div></div>";
 echo "</div>";
 Html::footer();
