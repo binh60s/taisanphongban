@@ -700,10 +700,10 @@ class PluginDepartmentassetsInventory
         try {
             $DB->beginTransaction();
             $started = true;
-            // Serialize scope edits against Snapshot creation using the Draft row.
+            // Claim a transient status so scope edits serialize against Snapshot creation.
             $draftClaim = $DB->update(
                 'glpi_plugin_departmentassets_inventories',
-                ['date_mod' => date('Y-m-d H:i:s')],
+                ['status' => 'scope_editing', 'date_mod' => date('Y-m-d H:i:s')],
                 ['id' => $inventoryId, 'status' => 'draft']
             );
             if (!$draftClaim || (int) $DB->affectedRows() !== 1) {
@@ -730,6 +730,14 @@ class PluginDepartmentassetsInventory
             }
             if (!$ok || !self::log($inventoryId, $action, $details)) {
                 throw new RuntimeException('Không lưu được thay đổi phạm vi Draft hoặc nhật ký.');
+            }
+            $restored = $DB->update(
+                'glpi_plugin_departmentassets_inventories',
+                ['status' => 'draft', 'date_mod' => date('Y-m-d H:i:s')],
+                ['id' => $inventoryId, 'status' => 'scope_editing']
+            );
+            if (!$restored || (int) $DB->affectedRows() !== 1) {
+                throw new RuntimeException('Không thể mở lại trạng thái Nháp sau khi cập nhật phạm vi.');
             }
             $DB->commit();
             $started = false;
