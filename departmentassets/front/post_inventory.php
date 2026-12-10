@@ -298,23 +298,25 @@ foreach ($assets as $asset) {
 }
 
 $discoveries = [];
-foreach ($DB->request([
-    'SELECT' => ['id', 'sheets_id', 'name', 'description', 'serial', 'otherserial', 'locations_id', 'reported_by', 'status', 'date_creation'],
-    'FROM' => 'glpi_plugin_departmentassets_inventory_discoveries',
-    'WHERE' => ['inventories_id' => $inventoryId, 'sheets_id' => $sheetIds],
-    'ORDER' => 'id DESC',
-]) as $discovery) {
-    $discoveries[] = $discovery;
-}
-
 $actions = [];
-foreach ($DB->request([
-    'SELECT' => ['id', 'sheets_id', 'inventory_assets_id', 'action_text', 'assigned_to', 'status', 'due_date', 'completed_at', 'created_by', 'date_creation'],
-    'FROM' => 'glpi_plugin_departmentassets_inventory_actions',
-    'WHERE' => ['inventories_id' => $inventoryId, 'sheets_id' => $sheetIds],
-    'ORDER' => 'status ASC, due_date ASC, id DESC',
-]) as $action) {
-    $actions[] = $action;
+if ($sheetIds) {
+    foreach ($DB->request([
+        'SELECT' => ['id', 'sheets_id', 'name', 'description', 'serial', 'otherserial', 'locations_id', 'reported_by', 'status', 'date_creation'],
+        'FROM' => 'glpi_plugin_departmentassets_inventory_discoveries',
+        'WHERE' => ['inventories_id' => $inventoryId, 'sheets_id' => $sheetIds],
+        'ORDER' => 'id DESC',
+    ]) as $discovery) {
+        $discoveries[] = $discovery;
+    }
+
+    foreach ($DB->request([
+        'SELECT' => ['id', 'sheets_id', 'inventory_assets_id', 'action_text', 'assigned_to', 'status', 'due_date', 'completed_at', 'created_by', 'date_creation'],
+        'FROM' => 'glpi_plugin_departmentassets_inventory_actions',
+        'WHERE' => ['inventories_id' => $inventoryId, 'sheets_id' => $sheetIds],
+        'ORDER' => 'status ASC, due_date ASC, id DESC',
+    ]) as $action) {
+        $actions[] = $action;
+    }
 }
 
 $openActions = 0;
@@ -376,6 +378,9 @@ if ($canManage) {
     echo "<div class='mb-2'><label class='form-label'>Tên tài sản</label><input class='form-control' name='discovery_name' required maxlength='255'></div>";
     echo "<div class='mb-2'><label class='form-label'>Mô tả</label><textarea class='form-control' name='description' rows='2'></textarea></div>";
     echo "<div class='row g-2'><div class='col-md-6'><label class='form-label'>Serial</label><input class='form-control' name='serial' maxlength='255'></div><div class='col-md-6'><label class='form-label'>Mã tài sản (ezBook)</label><input class='form-control' name='otherserial' maxlength='255'></div></div>";
+    echo "<div class='mt-2'><label class='form-label'>Vị trí</label>";
+    Dropdown::show('Location', ['name' => 'locations_id', 'value' => 0]);
+    echo "</div>";
     echo "<button class='btn btn-outline-primary mt-3' name='create_discovery' value='1'>GHI NHẬN TÀI SẢN</button></form>";
     echo "</div></div></div>";
     echo "</div>";
