@@ -861,7 +861,7 @@ class PluginDepartmentassetsInventory
             // Atomically claim only an incomplete inventory. The SQL condition is re-evaluated
             // after any concurrent Sheet confirmation releases its parent-row lock.
             $claimSql = "UPDATE `glpi_plugin_departmentassets_inventories` AS i
-                SET i.`status` = 'deleting'
+                SET `status` = 'deleting'
                 WHERE i.`id` = " . $inventoryId . "
                   AND i.`status` IN ('draft', 'open')
                   AND (
