@@ -110,7 +110,7 @@ $totalExcluded = 0;
 foreach ($preview['entities'] as $entity) {
     $totalAssets += (int) $entity['assets'];
     $totalIncluded += isset($preview['excluded_sheets'][(int) $entity['entities_id']]) ? 0 : (int) $entity['included'];
-    $totalExcluded += (int) $entity['excluded'];
+    $totalExcluded = $totalAssets - $totalIncluded;
 }
 $canSnapshot = $preview['denied_count'] === 0 && $totalIncluded > 0 && !$unresolvedConflicts;
 
