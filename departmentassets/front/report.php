@@ -114,7 +114,8 @@ if (($_GET['export'] ?? '') === 'csv') {
     echo "\xEF\xBB\xBF";
     $out = fopen('php://output', 'w');
     fputcsv($out, [
-        'Mã đợt', 'Tên đợt', 'Sheet / Phòng ban', 'Trạng thái Sheet',
+        'Mã đợt', 'Tên đợt', 'Trạng thái đợt', 'Thời điểm snapshot',
+        'Người chốt đợt', 'Thời điểm chốt', 'Sheet / Phòng ban', 'Trạng thái Sheet',
         'Người được phân công', 'Người lưu gần nhất', 'Thời điểm lưu',
         'Người xác nhận', 'Thời điểm xác nhận', 'Loại tài sản',
         'Tên tài sản snapshot', 'Serial', 'Other serial', 'Entity tài sản',
@@ -126,6 +127,10 @@ if (($_GET['export'] ?? '') === 'csv') {
         $row = [
             $inventory['code'],
             $inventory['name'],
+            $inventory['status'] === 'closed' ? 'Đã chốt' : 'Đang kiểm kê',
+            $inventory['snapshot_at'] ?: '',
+            plugin_departmentassets_report_user($inventory['closed_by'] ?? 0),
+            $inventory['closed_at'] ?: '',
             $sheet['name'],
             $sheet['status'] === 'confirmed' ? 'Đã xác nhận' : 'Chờ xác nhận',
             plugin_departmentassets_report_user($sheet['assigned_to']),
@@ -210,6 +215,11 @@ if (!$assets) {
     echo "<tr><td colspan='10' class='text-center text-muted py-4'>Không có dữ liệu tài sản.</td></tr>";
 }
 echo "</tbody></table></div></div>";
+echo "<div class='row mt-4 text-center' style='break-inside:avoid;'>";
+echo "<div class='col-md-4'><strong>Người lập / kiểm kê</strong><div style='height:90px;'></div><span>Họ tên, chữ ký</span></div>";
+echo "<div class='col-md-4'><strong>Trưởng phòng xác nhận</strong><div style='height:90px;'></div><span>Họ tên, chữ ký</span></div>";
+echo "<div class='col-md-4'><strong>Quản lý kiểm kê</strong><div style='height:90px;'></div><span>Họ tên, chữ ký</span></div>";
+echo "</div>";
 echo "</div>";
 
 echo <<<'HTML'
