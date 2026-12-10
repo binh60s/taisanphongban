@@ -63,16 +63,23 @@ class PluginDepartmentassetsPreference
         $available = self::getAvailableColumns();
 
         // Nâng cấp cấu hình đã lưu trước đây:
-        // bổ sung các cột mới vào cuối thứ tự và bật mặc định,
-        // nhưng không làm hiện lại cột mà người dùng đã chủ động ẩn.
+        // tự bật cột ngày bắt đầu sử dụng cho người dùng hiện hữu
+        // mà không thay đổi các cột hoặc thứ tự họ đã chọn.
         $needsUpdate = false;
 
         if (!in_array('use_date', $order, true)) {
             $order[] = 'use_date';
+            $needsUpdate = true;
+        }
+
+        if (!in_array('use_date', $visible, true)) {
             $visible[] = 'use_date';
             $needsUpdate = true;
         }
 
+        // Bổ sung Mã tài sản (ezBook) cho cấu hình được tạo trước khi
+        // có cột này. Nếu cột đã có trong thứ tự nhưng đang bị ẩn,
+        // giữ nguyên lựa chọn ẩn của người dùng.
         if (!in_array('otherserial', $order, true)) {
             $order[] = 'otherserial';
             $visible[] = 'otherserial';
