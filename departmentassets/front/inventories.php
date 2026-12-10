@@ -15,6 +15,7 @@ $canManage = Session::haveRight('config', UPDATE)
     && $activeEntity >= 0
     && Session::haveAccessToEntity($activeEntity);
 $message = '';
+$messageType = 'info';
 if (isset($_GET['created']) && (int) $_GET['created'] > 0) {
     $createdId = (int) $_GET['created'];
     $createdRow = $DB->request([
@@ -25,6 +26,7 @@ if (isset($_GET['created']) && (int) $_GET['created'] > 0) {
     ])->current();
     if ($createdRow && Session::haveAccessToEntity((int) ($_SESSION['glpiactive_entity'] ?? -1))) {
         $message = 'Đã tạo đợt kiểm kê ' . $createdRow['code'] . ' – ' . $createdRow['name'] . '. Đợt mới được hiển thị trong danh sách bên dưới.';
+        $messageType = 'success';
     }
 }
 
@@ -50,11 +52,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         );
 
         if ($name === '' || !preg_match('/^[A-Z0-9_-]{3,64}$/', $code)) {
-            $message = 'Tên đợt và mã đợt là bắt buộc. Mã chỉ gồm A-Z, 0-9, dấu gạch ngang hoặc gạch dưới.';
+            $message = 'Không tạo được đợt: vui lòng nhập Tên đợt và Mã đợt. Mã đợt chỉ được gồm chữ A–Z, số 0–9, dấu gạch ngang (-) hoặc gạch dưới (_), không có khoảng trắng. Ví dụ: KK-2027-01.';
+            $messageType = 'danger';
         } elseif ($activeEntity < 0 || !Session::haveAccessToEntity($activeEntity)) {
             $message = 'Entity đang chọn không hợp lệ hoặc tài khoản không có quyền truy cập.';
+            $messageType = 'danger';
         } elseif (!$validStart || !$validEnd || ($start !== '' && $end !== '' && $end < $start)) {
             $message = 'Ngày bắt đầu hoặc ngày kết thúc không hợp lệ. Ngày kết thúc phải từ ngày bắt đầu trở đi.';
+            $messageType = 'danger';
         } else {
             $transactionStarted = false;
             try {
@@ -106,6 +111,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'Inventory creation failed: ' . $e->getMessage() . PHP_EOL
                 );
                 $message = 'Không tạo được đợt kiểm kê. ' . $e->getMessage();
+                $messageType = 'danger';
             }
         }
     }
@@ -116,6 +122,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             Html::redirect($CFG_GLPI['root_doc'] . '/plugins/departmentassets/front/inventories.php');
         }
         $message = 'Không thể chốt snapshot. Kiểm tra đợt còn ở trạng thái Nháp, Entity đang chọn và quyền đọc các tài sản trong phạm vi kiểm kê.';
+        $messageType = 'danger';
     }
 
 }
@@ -125,14 +132,14 @@ echo "<div class='container-fluid'>";
 echo "<div class='d-flex align-items-center justify-content-between mb-3'><h2>Quản lý kiểm kê</h2>";
 echo "<a class='btn btn-secondary' href='myassets.php'>Danh sách tài sản</a></div>";
 if ($message !== '') {
-    echo "<div class='alert alert-info'>" . plugin_departmentassets_inventory_escape($message) . "</div>";
+    echo "<div class='alert alert-" . plugin_departmentassets_inventory_escape($messageType) . ($messageType === 'danger' ? " fw-bold text-danger" : "") . "' role='alert'>" . plugin_departmentassets_inventory_escape($message) . "</div>";
 }
 if ($canManage) {
     echo "<div class='card mb-3'><div class='card-header'><strong>Tạo đợt kiểm kê</strong></div><div class='card-body'>";
     echo "<form method='post'>" . Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]);
     echo "<div class='row g-3'>";
     echo "<div class='col-md-4'><label class='form-label'>Tên đợt</label><input class='form-control' name='name' required maxlength='255'></div>";
-    echo "<div class='col-md-2'><label class='form-label'>Mã đợt</label><input class='form-control' name='code' required maxlength='64' placeholder='KK-2027-01'></div>";
+    echo "<div class='col-md-2'><label class='form-label'>Mã đợt</label><input class='form-control' name='code' required maxlength='64' pattern='[A-Za-z0-9_-]{3,64}' title='Chỉ dùng chữ A-Z, số 0-9, dấu gạch ngang hoặc gạch dưới; không có khoảng trắng.' placeholder='KK-2027-01'><small class='form-text text-muted'>Không nhập khoảng trắng. Ví dụ: KK-2027-01</small></div>";
     echo "<div class='col-md-2'><label class='form-label'>Ngày bắt đầu</label><input class='form-control' type='date' name='planned_start'></div>";
     echo "<div class='col-md-2'><label class='form-label'>Ngày kết thúc</label><input class='form-control' type='date' name='planned_end'></div>";
     echo "<div class='col-md-2 d-flex align-items-end'><button class='btn btn-primary' name='create_inventory' value='1'>Tạo đợt</button></div>";
@@ -182,4 +189,57 @@ if (!$hasRows) {
     echo "<tr><td colspan='6' class='text-center text-muted'>Chưa có đợt kiểm kê.</td></tr>";
 }
 echo "</tbody></table></div></div>";
+
+// Audit view: show creation events only for inventories visible to this user.
+$visibleInventoryIds = [];
+foreach ($DB->request([
+    'SELECT' => ['id', 'entities_id'],
+    'FROM' => 'glpi_plugin_departmentassets_inventories',
+]) as $visibleInventory) {
+    $visibleId = (int) $visibleInventory['id'];
+    if (
+        Session::haveAccessToEntity((int) $visibleInventory['entities_id'])
+        || isset($accessibleInventoryIds[$visibleId])
+    ) {
+        $visibleInventoryIds[$visibleId] = true;
+    }
+}
+
+$creationLogs = $DB->request([
+    'SELECT' => ['id', 'inventories_id', 'users_id', 'details', 'date_creation'],
+    'FROM' => 'glpi_plugin_departmentassets_inventory_logs',
+    'WHERE' => ['action' => 'created'],
+    'ORDER' => 'date_creation DESC, id DESC',
+    'LIMIT' => 200,
+]);
+
+echo "<div class='card mt-3'><div class='card-header'><strong>Nhật ký hoạt động tạo đợt</strong><span class='text-muted ms-2'>Tối đa 200 lần tạo gần nhất trong phạm vi được phép xem</span></div>";
+echo "<div class='table-responsive'><table class='table table-sm table-striped mb-0'><thead><tr><th>Thời điểm</th><th>Người tạo</th><th>Mã đợt</th><th>Tên đợt</th><th>Chi tiết</th></tr></thead><tbody>";
+$hasCreationLogs = false;
+foreach ($creationLogs as $log) {
+    $loggedInventoryId = (int) $log['inventories_id'];
+    if (!isset($visibleInventoryIds[$loggedInventoryId])) {
+        continue;
+    }
+    $loggedInventory = $DB->request([
+        'SELECT' => ['id', 'code', 'name'],
+        'FROM' => 'glpi_plugin_departmentassets_inventories',
+        'WHERE' => ['id' => $loggedInventoryId],
+        'LIMIT' => 1,
+    ])->current();
+    if (!$loggedInventory) {
+        continue;
+    }
+    $hasCreationLogs = true;
+    echo "<tr><td class='text-nowrap'>" . plugin_departmentassets_inventory_escape($log['date_creation']) . "</td>";
+    echo "<td>" . plugin_departmentassets_inventory_escape(getUserName((int) $log['users_id'])) . "</td>";
+    echo "<td class='text-nowrap'>" . plugin_departmentassets_inventory_escape($loggedInventory['code']) . "</td>";
+    echo "<td><a href='inventory.php?id=" . (int) $loggedInventoryId . "'>" . plugin_departmentassets_inventory_escape($loggedInventory['name']) . "</a></td>";
+    echo "<td>" . plugin_departmentassets_inventory_escape($log['details'] ?: '—') . "</td></tr>";
+}
+if (!$hasCreationLogs) {
+    echo "<tr><td colspan='5' class='text-center text-muted'>Chưa có nhật ký tạo đợt trong phạm vi được phép xem.</td></tr>";
+}
+echo "</tbody></table></div></div>";
+echo "<br/><br/><br/><br/>";
 Html::footer();
