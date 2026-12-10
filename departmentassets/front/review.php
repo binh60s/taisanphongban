@@ -79,7 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($included <= 0) {
                 $message = 'Chưa thể tạo Snapshot vì không còn tài sản nào trong phạm vi được duyệt.';
                 $messageType = 'danger';
-            } elseif (PluginDepartmentassetsInventory::createSnapshot($inventoryId)) {
+            } elseif (PluginDepartmentassetsInventory::createSnapshot($inventoryId, (string) ($_POST['scope_hash'] ?? ''))) {
                 Html::redirect($CFG_GLPI['root_doc'] . '/plugins/departmentassets/front/inventory.php?id=' . $inventoryId);
             } else {
                 $message = 'Tạo Snapshot thất bại. Dữ liệu Draft vẫn được giữ nguyên; kiểm tra nhật ký GLPI để biết nguyên nhân.';
@@ -166,7 +166,7 @@ echo "</tbody></table></div></div>";
 
 echo "<div class='card'><div class='card-body d-flex align-items-center justify-content-between flex-wrap gap-3'><div><strong>Xác nhận phạm vi và tạo Snapshot</strong><div class='text-muted'>Snapshot sẽ khóa danh sách tài sản và tạo Sheet theo Entity gốc. Sau khi tạo, không thể thêm, xóa hoặc chuyển tài sản trong Snapshot.</div></div>";
 if ($canSnapshot) {
-    echo "<form method='post' onsubmit=\"return confirm('Tôi đã rà soát số lượng, Entity, tài sản loại trừ và các quan hệ liên kết. Tạo Snapshot bất biến theo phạm vi hiện tại?');\">" . Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]) . Html::hidden('inventory_id', ['value' => $inventoryId]) . "<button class='btn btn-primary' name='create_snapshot' value='1'>XÁC NHẬN PHẠM VI & TẠO SNAPSHOT</button></form>";
+    echo "<form method='post' onsubmit=\"return confirm('Tôi đã rà soát số lượng, Entity, tài sản loại trừ và các quan hệ liên kết. Tạo Snapshot bất biến theo phạm vi hiện tại?');\">" . Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]) . Html::hidden('inventory_id', ['value' => $inventoryId]) . Html::hidden('scope_hash', ['value' => $preview['scope_hash']]) . "<button class='btn btn-primary' name='create_snapshot' value='1'>XÁC NHẬN PHẠM VI & TẠO SNAPSHOT</button></form>";
 } else {
     echo "<button class='btn btn-secondary' disabled>Chưa đủ điều kiện tạo Snapshot</button>";
 }
