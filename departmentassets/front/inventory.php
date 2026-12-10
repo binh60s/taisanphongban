@@ -98,17 +98,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'LIMIT' => 1,
             ])->current();
 
-            $sheetCount = (int) $DB->request([
-                'COUNT' => '*',
+            $sheetCount = 0;
+            $unconfirmedCount = 0;
+            foreach ($DB->request([
+                'SELECT' => ['id', 'status'],
                 'FROM' => 'glpi_plugin_departmentassets_inventory_sheets',
                 'WHERE' => ['inventories_id' => $inventoryId],
-            ])->count();
-
-            $unconfirmedCount = (int) $DB->request([
-                'COUNT' => '*',
-                'FROM' => 'glpi_plugin_departmentassets_inventory_sheets',
-                'WHERE' => ['inventories_id' => $inventoryId, 'status' => 'open'],
-            ])->count();
+            ]) as $sheetState) {
+                $sheetCount++;
+                if ($sheetState['status'] !== 'confirmed') {
+                    $unconfirmedCount++;
+                }
+            }
 
             if (!$current || $current['status'] !== 'open' || $sheetCount === 0 || $unconfirmedCount > 0) {
                 throw new RuntimeException(
