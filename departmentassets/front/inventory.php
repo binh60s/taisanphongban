@@ -43,46 +43,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         Html::displayErrorAndDie(__('You do not have permission to perform this action.'));
     }
 
-    if (isset($_POST['assign_sheet'])) {
+    if (isset($_POST['unlock_sheet'])) {
         $sheetId = (int) ($_POST['sheet_id'] ?? 0);
-        $userId = (int) ($_POST['assigned_to'] ?? 0);
-        $sheet = $DB->request([
-            'SELECT' => ['id', 'entities_id', 'status'],
-            'FROM' => 'glpi_plugin_departmentassets_inventory_sheets',
-            'WHERE' => ['id' => $sheetId, 'inventories_id' => $inventoryId],
-            'LIMIT' => 1,
-        ])->current();
-
-        $validUser = true;
-        if ($userId > 0) {
-            $user = $DB->request([
-                'SELECT' => ['id'],
-                'FROM' => 'glpi_users',
-                'WHERE' => ['id' => $userId, 'is_active' => 1, 'is_deleted' => 0],
+        $transactionStarted = false;
+        try {
+            $DB->beginTransaction();
+            $transactionStarted = true;
+            $currentSheet = $DB->request([
+                'SELECT' => ['id', 'entities_id', 'status'],
+                'FROM' => 'glpi_plugin_departmentassets_inventory_sheets',
+                'WHERE' => ['id' => $sheetId, 'inventories_id' => $inventoryId],
                 'LIMIT' => 1,
             ])->current();
-            $validUser = (bool) $user;
-        }
 
-        if (!$sheet || !Session::haveAccessToEntity((int) $sheet['entities_id']) || $inventory['status'] !== 'open' || $sheet['status'] !== 'open' || !$validUser) {
-            $message = 'Không thể phân công: đợt/Sheet không còn mở hoặc người dùng không hợp lệ.';
-            $messageType = 'danger';
-        } else {
-            $updated = $DB->update('glpi_plugin_departmentassets_inventory_sheets', [
-                'assigned_to' => $userId,
-            ], ['id' => $sheetId, 'status' => 'open']);
-            if ($updated) {
-                PluginDepartmentassetsInventory::log(
-                    $inventoryId,
-                    'sheet_assigned',
-                    'Phân công Sheet #' . $sheetId . ' cho User #' . $userId,
-                    $sheetId
-                );
-                Html::redirect($CFG_GLPI['root_doc'] . '/plugins/departmentassets/front/inventory.php?id=' . $inventoryId . '&assigned=1');
-            } else {
-                $message = 'Không lưu được người được phân công.';
-                $messageType = 'danger';
+            if (!$currentSheet || !Session::haveAccessToEntity((int) $currentSheet['entities_id'])
+                || $inventory['status'] !== 'open' || $currentSheet['status'] !== 'confirmed') {
+                throw new RuntimeException('Không thể mở khóa: đợt kiểm kê phải còn mở và Sheet phải ở trạng thái đã xác nhận.');
             }
+
+            $updated = $DB->update('glpi_plugin_departmentassets_inventory_sheets', [
+                'status' => 'open',
+                'confirmed_by' => 0,
+                'confirmed_at' => null,
+            ], ['id' => $sheetId, 'status' => 'confirmed']);
+            if (!$updated || (int) $DB->affectedRows() !== 1) {
+                throw new RuntimeException('Sheet đã thay đổi trạng thái hoặc không thể mở khóa.');
+            }
+            if (!PluginDepartmentassetsInventory::log(
+                $inventoryId,
+                'sheet_unlocked',
+                'Trưởng ban kiểm kê mở khóa Sheet #' . $sheetId . '.',
+                $sheetId
+            )) {
+                throw new RuntimeException('Không ghi được nhật ký mở khóa Sheet.');
+            }
+            $DB->commit();
+            $transactionStarted = false;
+            Html::redirect($CFG_GLPI['root_doc'] . '/plugins/departmentassets/front/inventory.php?id=' . $inventoryId . '&unlocked=1');
+        } catch (Throwable $e) {
+            if ($transactionStarted) {
+                $DB->rollBack();
+            }
+            $message = $e->getMessage();
+            $messageType = 'warning';
         }
     }
 
@@ -150,8 +153,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-if (isset($_GET['assigned'])) {
-    $message = 'Đã cập nhật người được phân công xác nhận Sheet.';
+if (isset($_GET['unlocked'])) {
+    $message = 'Đã mở khóa Sheet. Kết quả kiểm kê đã lưu được giữ nguyên.';
     $messageType = 'success';
 }
 if (isset($_GET['closed'])) {
@@ -162,7 +165,7 @@ if (isset($_GET['closed'])) {
 $sheetRows = [];
 $assetToSheet = [];
 foreach ($DB->request([
-    'SELECT' => ['id', 'inventories_id', 'entities_id', 'name', 'status', 'assigned_to',
+    'SELECT' => ['id', 'inventories_id', 'entities_id', 'name', 'status',
         'checked_by', 'checked_at', 'confirmed_by', 'confirmed_at'],
     'FROM' => 'glpi_plugin_departmentassets_inventory_sheets',
     'WHERE' => ['inventories_id' => $inventoryId],
@@ -219,22 +222,6 @@ foreach ($sheetRows as $sheet) {
 }
 $totalSheets = count($sheetRows);
 $allConfirmed = $totalSheets > 0 && $unconfirmedSheets === 0;
-
-$users = [];
-if ($canManage && $inventory['status'] === 'open') {
-    foreach ($DB->request([
-        'SELECT' => ['id', 'name', 'realname', 'firstname'],
-        'FROM' => 'glpi_users',
-        'WHERE' => ['is_active' => 1, 'is_deleted' => 0],
-        'ORDER' => 'name ASC',
-    ]) as $user) {
-        $display = trim((string) $user['realname'] . ' ' . (string) $user['firstname']);
-        if ($display === '') {
-            $display = (string) $user['name'];
-        }
-        $users[(int) $user['id']] = $display . ' (' . $user['name'] . ')';
-    }
-}
 
 $statusLabels = [
     'draft' => 'Nháp',
@@ -293,8 +280,8 @@ if ($canManage && $inventory['status'] === 'open') {
 }
 
 echo "<div class='card'><div class='card-header d-flex align-items-center justify-content-between'><strong>Danh sách Sheet theo phòng ban</strong><span class='text-muted'>" . $totalSheets . " Sheet</span></div>";
-echo "<div class='table-responsive'><table class='table table-hover table-striped mb-0' style='min-width:1450px;'>";
-echo "<thead><tr><th>Sheet</th><th>Entity</th><th class='text-end'>Tài sản</th><th class='text-end'>Có</th><th class='text-end'>Không</th><th>Người xác nhận</th><th>Thời điểm xác nhận</th><th>Trạng thái</th><th>Phân công / thao tác</th></tr></thead><tbody>";
+echo "<div class='table-responsive'><table class='table table-hover table-striped mb-0' style='min-width:1250px;'>";
+echo "<thead><tr><th>Sheet</th><th>Entity</th><th class='text-end'>Tài sản</th><th class='text-end'>Có</th><th class='text-end'>Không</th><th>Người xác nhận</th><th>Thời điểm xác nhận</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>";
 if (!$sheetRows) {
     echo "<tr><td colspan='9' class='text-center text-muted py-4'>Không có Sheet trong phạm vi Entity được phép truy cập.</td></tr>";
 } else {
@@ -302,32 +289,21 @@ if (!$sheetRows) {
         $sheetId = (int) $sheet['id'];
         $sheetEntityName = Dropdown::getDropdownName('glpi_entities', (int) $sheet['entities_id']);
         $sheetUrl = $baseUrl . 'sheet.php?id=' . $sheetId;
-        $assignedName = plugin_departmentassets_user_label($sheet['assigned_to']);
         $confirmedName = plugin_departmentassets_user_label($sheet['confirmed_by']);
         echo "<tr>";
-        echo "<td><a href='" . plugin_departmentassets_detail_escape($sheetUrl) . "'><strong>" . plugin_departmentassets_detail_escape($sheet['name']) . "</strong></a><div class='small text-muted'>Người lưu gần nhất: " . plugin_departmentassets_detail_escape(plugin_departmentassets_user_label($sheet['checked_by'])) . " · " . plugin_departmentassets_detail_escape($sheet['checked_at'] ?: '—') . "</div></td>";
+        echo "<td><a href='" . plugin_departmentassets_detail_escape($sheetUrl) . "'><strong>" . plugin_departmentassets_detail_escape($sheet['name']) . "</strong></a><div class='text-muted'>Người lưu gần nhất: " . plugin_departmentassets_detail_escape(plugin_departmentassets_user_label($sheet['checked_by'])) . " · " . plugin_departmentassets_detail_escape($sheet['checked_at'] ?: '—') . "</div></td>";
         echo "<td>" . plugin_departmentassets_detail_escape($sheetEntityName) . "</td>";
         echo "<td class='text-end'>" . (int) $sheet['assets'] . "</td><td class='text-end'>" . (int) $sheet['present'] . "</td><td class='text-end'>" . (int) $sheet['absent'] . "</td>";
         echo "<td>" . plugin_departmentassets_detail_escape($confirmedName) . "</td><td>" . plugin_departmentassets_detail_escape($sheet['confirmed_at'] ?: '—') . "</td>";
         echo "<td>" . plugin_departmentassets_detail_escape($sheetStatusLabels[$sheet['status']] ?? $sheet['status']) . "</td><td class='text-nowrap'>";
-        if ($canManage && $inventory['status'] === 'open' && $sheet['status'] === 'open') {
-            echo "<form method='post' class='d-flex gap-1 align-items-center'>";
+        if ($canManage && $inventory['status'] === 'open' && $sheet['status'] === 'confirmed') {
+            echo "<form method='post' class='d-inline' onsubmit=\"return confirm('Mở khóa Sheet này để tiếp tục chỉnh sửa?');\">";
             echo Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]);
             echo Html::hidden('inventory_id', ['value' => $inventoryId]);
             echo Html::hidden('sheet_id', ['value' => $sheetId]);
-            echo "<select class='form-select form-select-sm' name='assigned_to' style='min-width:230px;'><option value='0'>-- Chọn trưởng phòng xác nhận --</option>";
-            foreach ($users as $userId => $userLabel) {
-                $selected = (int) $sheet['assigned_to'] === $userId ? ' selected' : '';
-                echo "<option value='" . $userId . "'" . $selected . ">" . plugin_departmentassets_detail_escape($userLabel) . "</option>";
-            }
-            echo "</select><button class='btn btn-sm btn-outline-primary' name='assign_sheet' value='1'>Phân công</button></form>";
-        } else {
-            echo plugin_departmentassets_detail_escape($assignedName);
-            if ($sheet['status'] === 'confirmed') {
-                echo " · <span class='text-success'>Đã xác nhận</span>";
-            }
+            echo "<button class='btn btn-sm btn-warning' name='unlock_sheet' value='1'>MỞ KHÓA SHEET</button></form> ";
         }
-        echo " <a class='btn btn-sm btn-outline-secondary ms-1' href='" . plugin_departmentassets_detail_escape($sheetUrl) . "'>Mở Sheet</a></td>";
+        echo "<a class='btn btn-sm btn-outline-secondary' href='" . plugin_departmentassets_detail_escape($sheetUrl) . "'>Mở Sheet</a></td>";
         echo "</tr>";
     }
 }
@@ -336,7 +312,7 @@ echo "</tbody></table></div></div>";
 $actionLabels = [
     'created' => 'Tạo đợt',
     'snapshot_created' => 'Tạo snapshot',
-    'sheet_assigned' => 'Phân công Sheet',
+    'sheet_unlocked' => 'Mở khóa Sheet',
     'sheet_saved' => 'Lưu kết quả Sheet',
     'sheet_confirmed' => 'Xác nhận Sheet',
     'inventory_closed' => 'Chốt đợt',
