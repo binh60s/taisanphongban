@@ -169,7 +169,8 @@ foreach ($iterator as $row) {
     echo "<td>" . plugin_departmentassets_inventory_escape($entityName) . "</td>";
     echo "<td>" . plugin_departmentassets_inventory_escape($labels[$row['status']] ?? $row['status']) . "</td>";
     echo "<td>" . plugin_departmentassets_inventory_escape($row['snapshot_at'] ?: '—') . "</td><td class='text-nowrap'>";
-    if ($canManage && $row['status'] === 'draft') {
+    if ($canManage && $row['status'] === 'draft'
+        && $activeEntity === (int) $row['entities_id']) {
         echo "<a class='btn btn-sm btn-primary' href='review.php?id=" . (int) $row['id'] . "'>Rà soát phạm vi</a> ";
     }
     echo "</td></tr>";
