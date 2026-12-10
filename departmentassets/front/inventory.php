@@ -2,6 +2,7 @@
 include('../../../inc/includes.php');
 Session::checkCentralAccess();
 require_once __DIR__ . '/../inc/inventory.class.php';
+require_once __DIR__ . '/../inc/permission.class.php';
 
 global $DB, $CFG_GLPI;
 
@@ -35,14 +36,11 @@ if (!$inventory) {
 
 $canManage = Session::haveRight('config', UPDATE)
     && Session::haveAccessToEntity((int) $inventory['entities_id']);
+$canCloseInventory = $canManage;
 $message = '';
 $messageType = 'info';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!$canManage) {
-        Html::displayErrorAndDie(__('You do not have permission to perform this action.'));
-    }
-
     if (isset($_POST['unlock_sheet'])) {
         $sheetId = (int) ($_POST['sheet_id'] ?? 0);
         $transactionStarted = false;
@@ -56,8 +54,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'LIMIT' => 1,
             ])->current();
 
-            if (!$currentSheet || !Session::haveAccessToEntity((int) $currentSheet['entities_id'])
-                || $inventory['status'] !== 'open' || $currentSheet['status'] !== 'confirmed') {
+            $currentInventory = $DB->request([
+                'SELECT' => ['id', 'status'],
+                'FROM' => 'glpi_plugin_departmentassets_inventories',
+                'WHERE' => ['id' => $inventoryId],
+                'LIMIT' => 1,
+            ])->current();
+
+            if (!$currentSheet || !$currentInventory || $currentInventory['status'] !== 'open'
+                || $currentSheet['status'] !== 'confirmed'
+                || !PluginDepartmentassetsPermission::canUnlockSheet((int) $currentSheet['entities_id'])) {
                 throw new RuntimeException('Không thể mở khóa: đợt kiểm kê phải còn mở và Sheet phải ở trạng thái đã xác nhận.');
             }
 
@@ -90,6 +96,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (isset($_POST['close_inventory'])) {
+        if (!$canCloseInventory) {
+            Html::displayErrorAndDie(__('You do not have permission to perform this action.'));
+        }
         $transactionStarted = false;
         try {
             $DB->beginTransaction();
@@ -296,7 +305,10 @@ if (!$sheetRows) {
         echo "<td class='text-end'>" . (int) $sheet['assets'] . "</td><td class='text-end'>" . (int) $sheet['present'] . "</td><td class='text-end'>" . (int) $sheet['absent'] . "</td>";
         echo "<td>" . plugin_departmentassets_detail_escape($confirmedName) . "</td><td>" . plugin_departmentassets_detail_escape($sheet['confirmed_at'] ?: '—') . "</td>";
         echo "<td>" . plugin_departmentassets_detail_escape($sheetStatusLabels[$sheet['status']] ?? $sheet['status']) . "</td><td class='text-nowrap'>";
-        if ($canManage && $inventory['status'] === 'open' && $sheet['status'] === 'confirmed') {
+        $canUnlockThisSheet = $inventory['status'] === 'open'
+            && $sheet['status'] === 'confirmed'
+            && PluginDepartmentassetsPermission::canUnlockSheet((int) $sheet['entities_id']);
+        if ($canUnlockThisSheet) {
             echo "<form method='post' class='d-inline' onsubmit=\"return confirm('Mở khóa Sheet này để tiếp tục chỉnh sửa?');\">";
             echo Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]);
             echo Html::hidden('inventory_id', ['value' => $inventoryId]);
