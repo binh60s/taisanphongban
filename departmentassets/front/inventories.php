@@ -97,7 +97,7 @@ $hasRows = false;
 foreach ($iterator as $row) {
     $hasRows = true;
     $entityName = Dropdown::getDropdownName('glpi_entities', (int) $row['entities_id']);
-    $labels = ['draft' => 'Nháp', 'open' => 'Đang kiểm kê', 'locked' => 'Đã khóa', 'closed' => 'Đã đóng'];
+    $labels = ['draft' => 'Nháp', 'open' => 'Đang kiểm kê', 'locked' => 'Đã khóa', 'closed' => 'Đã chốt'];
     echo "<tr><td>" . plugin_departmentassets_inventory_escape($row['code']) . "</td>";
     echo "<td><a href='inventory.php?id=" . (int) $row['id'] . "'><strong>" . plugin_departmentassets_inventory_escape($row['name']) . "</strong></a></td>";
     echo "<td>" . plugin_departmentassets_inventory_escape($entityName) . "</td>";
