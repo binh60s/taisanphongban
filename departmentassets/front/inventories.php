@@ -2,15 +2,14 @@
 include('../../../inc/includes.php');
 Session::checkCentralAccess();
 require_once __DIR__ . '/../inc/inventory.class.php';
-global $DB;
+global $DB, $CFG_GLPI;
 
 function plugin_departmentassets_inventory_escape($value)
 {
     return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-// Initial safe release: cycle administration is restricted to GLPI config admins.
-// Detailed department workflow rights will be connected to GLPI profile rights.
+// Quản lý đợt và phân công Sheet yêu cầu quyền cấu hình GLPI.
 $activeEntity = (int) ($_SESSION['glpiactive_entity'] ?? -1);
 $canManage = Session::haveRight('config', UPDATE)
     && $activeEntity >= 0
