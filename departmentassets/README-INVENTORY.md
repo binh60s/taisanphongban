@@ -32,7 +32,7 @@ Bổ sung module kiểm kê cho plugin GLPI 10.0.x. Không thay thế danh sách
 - Không tự tạo tài sản GLPI khi phát hiện tài sản ngoài danh sách.
 - Không thay đổi quyền Documents. Tệp vẫn được quản lý và kiểm tra theo quyền GLPI.
 - Uninstall plugin không xóa các bảng kiểm kê để tránh mất hồ sơ lịch sử.
-- Bản đầu tiên chỉ cho tài khoản có quyền GLPI config UPDATE tạo đợt, chốt snapshot và khóa kỳ. Danh sách đợt vẫn bị giới hạn theo Entity đang hoạt động. Phân quyền nghiệp vụ chi tiết theo nhân viên/trưởng phòng/IT/quản trị kiểm kê chưa được bật trong bản đầu tiên.
+- Ở phiên bản 1.0.11, quản trị đợt còn giới hạn theo quyền GLPI `config UPDATE`; phiên bản 1.0.12 bổ sung phân công người xác nhận Sheet, xác nhận theo Entity và điều kiện chốt toàn đợt như mô tả bên dưới.
 
 
 ## Quy trình xác nhận và chốt đợt (1.0.12)
