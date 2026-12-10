@@ -84,17 +84,31 @@ if ($canManage) {
     echo "<div class='col-md-2 d-flex align-items-end'><button class='btn btn-primary' name='create_inventory' value='1'>Tạo đợt</button></div>";
     echo "</div></form></div></div>";
 }
-$inventoryScope = getEntitiesRestrictCriteria('glpi_plugin_departmentassets_inventories');
+// A department user may not have access to the inventory's parent Entity.
+// Show the inventory when at least one of its Sheets belongs to an accessible Entity.
+$sheetScope = getEntitiesRestrictCriteria('glpi_plugin_departmentassets_inventory_sheets');
+$accessibleInventoryIds = [];
+foreach ($DB->request([
+    'SELECT' => ['inventories_id'],
+    'FROM' => 'glpi_plugin_departmentassets_inventory_sheets',
+    'WHERE' => $sheetScope,
+]) as $accessibleSheet) {
+    $accessibleInventoryIds[(int) $accessibleSheet['inventories_id']] = true;
+}
+
 $iterator = $DB->request([
     'SELECT' => '*',
     'FROM' => 'glpi_plugin_departmentassets_inventories',
-    'WHERE' => $inventoryScope,
     'ORDER' => 'id DESC',
 ]);
 echo "<div class='table-responsive'><table class='table table-hover table-striped'>";
 echo "<thead><tr><th>Mã</th><th>Đợt kiểm kê</th><th>Entity</th><th>Trạng thái</th><th>Snapshot</th><th>Thao tác</th></tr></thead><tbody>";
 $hasRows = false;
 foreach ($iterator as $row) {
+    $inventoryEntityAccessible = Session::haveAccessToEntity((int) $row['entities_id']);
+    if (!$inventoryEntityAccessible && !isset($accessibleInventoryIds[(int) $row['id']])) {
+        continue;
+    }
     $hasRows = true;
     $entityName = Dropdown::getDropdownName('glpi_entities', (int) $row['entities_id']);
     $labels = ['draft' => 'Nháp', 'open' => 'Đang kiểm kê', 'locked' => 'Đã khóa', 'closed' => 'Đã chốt'];
