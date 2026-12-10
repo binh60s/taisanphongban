@@ -134,7 +134,7 @@ if (($_GET['export'] ?? '') === 'csv') {
         'Người chốt đợt', 'Thời điểm chốt', 'Sheet / Phòng ban', 'Trạng thái Sheet',
         'Người lưu gần nhất', 'Thời điểm lưu',
         'Người xác nhận', 'Thời điểm xác nhận', 'Loại tài sản',
-        'Tên tài sản snapshot', 'Serial', 'Other serial', 'Entity tài sản',
+        'Tên tài sản snapshot', 'Serial', 'Mã tài sản (ezBook)', 'Entity tài sản',
         'Vị trí', 'Người sử dụng', 'Kết quả kiểm kê', 'Ghi chú'
     ]);
     foreach ($assets as $asset) {
@@ -211,7 +211,7 @@ foreach ($sheets as $sheet) {
 }
 echo "</tbody></table></div></div>";
 
-echo "<div class='card'><div class='card-header'><strong>BM-07 · Biên bản kiểm kê chi tiết theo phòng ban</strong><span class='text-muted ms-2'>" . $totalAssets . " tài sản</span></div><div class='table-responsive'><table class='table table-striped table-hover mb-0' style='min-width:1450px;'><thead><tr><th>Sheet</th><th>Loại</th><th>Tên tài sản</th><th>Serial</th><th>Other serial</th><th>Entity</th><th>Vị trí</th><th>Người sử dụng</th><th>Kết quả</th><th>Ghi chú</th></tr></thead><tbody>";
+echo "<div class='card'><div class='card-header'><strong>BM-07 · Biên bản kiểm kê chi tiết theo phòng ban</strong><span class='text-muted ms-2'>" . $totalAssets . " tài sản</span></div><div class='table-responsive'><table class='table table-striped table-hover mb-0' style='min-width:1450px;'><thead><tr><th>Sheet</th><th>Loại</th><th>Tên tài sản</th><th>Serial</th><th>Mã tài sản (ezBook)</th><th>Entity</th><th>Vị trí</th><th>Người sử dụng</th><th>Kết quả</th><th>Ghi chú</th></tr></thead><tbody>";
 foreach ($assets as $asset) {
     $sheet = $sheets[(int) $asset['sheets_id']];
     $location = (int) $asset['locations_id'] > 0 ? Dropdown::getDropdownName('glpi_locations', (int) $asset['locations_id']) : '—';
