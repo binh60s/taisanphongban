@@ -263,7 +263,11 @@ Html::header('Chi tiết đợt kiểm kê', $_SERVER['PHP_SELF'], 'tools', 'dep
 echo "<div class='container-fluid'>";
 echo "<div class='d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3'>";
 echo "<div><h2>Chi tiết đợt kiểm kê</h2><div class='text-muted'>" . plugin_departmentassets_detail_escape($inventory['code']) . "</div></div>";
-echo "<div class='d-flex gap-2'><a class='btn btn-outline-primary' href='" . plugin_departmentassets_detail_escape($baseUrl . 'report.php?id=' . $inventoryId) . "'>Báo cáo kiểm kê</a><a class='btn btn-secondary' href='inventories.php'>Quay lại danh sách đợt</a></div></div>";
+echo "<div class='d-flex gap-2'>";
+if ($inventory['status'] === 'closed') {
+    echo "<a class='btn btn-outline-success' href='" . plugin_departmentassets_detail_escape($baseUrl . 'post_inventory.php?id=' . $inventoryId) . "'>Xử lý sau kiểm kê</a>";
+}
+echo "<a class='btn btn-outline-primary' href='" . plugin_departmentassets_detail_escape($baseUrl . 'report.php?id=' . $inventoryId) . "'>Báo cáo kiểm kê</a><a class='btn btn-secondary' href='inventories.php'>Quay lại danh sách đợt</a></div></div>";
 
 if ($message !== '') {
     echo "<div class='alert alert-" . plugin_departmentassets_detail_escape($messageType) . "'>" . plugin_departmentassets_detail_escape($message) . "</div>";
