@@ -20,4 +20,7 @@ jobs:
         with:
           php-version: '7.4'
       - name: Lint plugin PHP files
-        run: find departmentassets -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+        shell: bash
+        run: |
+          set -o pipefail
+          find departmentassets -type f -name '*.php' -print0 | xargs -0 -n1 php -l
