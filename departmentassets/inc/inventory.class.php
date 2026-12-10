@@ -700,6 +700,15 @@ class PluginDepartmentassetsInventory
         try {
             $DB->beginTransaction();
             $started = true;
+            // Serialize scope edits against Snapshot creation using the Draft row.
+            $draftClaim = $DB->update(
+                'glpi_plugin_departmentassets_inventories',
+                ['date_mod' => date('Y-m-d H:i:s')],
+                ['id' => $inventoryId, 'status' => 'draft']
+            );
+            if (!$draftClaim || (int) $DB->affectedRows() !== 1) {
+                throw new RuntimeException('Đợt không còn ở trạng thái Nháp; phạm vi đã bị khóa.');
+            }
             if ($exclude) {
                 $existing = $DB->request(['SELECT' => ['id'], 'FROM' => $table, 'WHERE' => $where, 'LIMIT' => 1])->current();
                 $data = [
@@ -772,6 +781,24 @@ class PluginDepartmentassetsInventory
             $started = true;
             if (!self::canDeleteInventory($inventoryId)) {
                 throw new RuntimeException('Chỉ được xóa đợt khi chưa hoàn thành và chưa chốt.');
+            }
+            $current = $DB->request([
+                'SELECT' => ['status'],
+                'FROM' => 'glpi_plugin_departmentassets_inventories',
+                'WHERE' => ['id' => $inventoryId],
+                'LIMIT' => 1,
+            ])->current();
+            if (!$current || !in_array($current['status'], ['draft', 'open'], true)) {
+                throw new RuntimeException('Đợt đã thay đổi trạng thái; không thể xóa.');
+            }
+            // Claim the inventory row so Snapshot creation and closing cannot race deletion.
+            $claimed = $DB->update(
+                'glpi_plugin_departmentassets_inventories',
+                ['status' => 'deleting'],
+                ['id' => $inventoryId, 'status' => $current['status']]
+            );
+            if (!$claimed || (int) $DB->affectedRows() !== 1) {
+                throw new RuntimeException('Đợt đã được thay đổi bởi thao tác khác; vui lòng tải lại.');
             }
             $assetIds = [];
             foreach ($DB->request([
