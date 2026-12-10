@@ -64,6 +64,17 @@ $message = '';
 $messageType = 'info';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (isset($_POST['delete_inventory'])) {
+        if (!$canManage) {
+            Html::displayErrorAndDie(__('You do not have permission to perform this action.'));
+        }
+        if (PluginDepartmentassetsInventory::deleteInventory($inventoryId)) {
+            Html::redirect($CFG_GLPI['root_doc'] . '/plugins/departmentassets/front/inventories.php?deleted=1');
+        }
+        $message = 'Không thể xóa đợt. Chỉ được xóa khi đợt chưa hoàn thành và chưa chốt; toàn bộ dữ liệu kiểm kê liên quan phải được xóa trong cùng transaction.';
+        $messageType = 'danger';
+    }
+
     if (isset($_POST['unlock_sheet'])) {
         $sheetId = (int) ($_POST['sheet_id'] ?? 0);
         $transactionStarted = false;
@@ -90,6 +101,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new RuntimeException('Không thể mở khóa: đợt kiểm kê phải còn mở và Sheet phải ở trạng thái đã xác nhận.');
             }
 
+            $inventoryClaim = $DB->update(
+                'glpi_plugin_departmentassets_inventories',
+                ['status' => 'sheet_unlocking'],
+                ['id' => $inventoryId, 'status' => 'open']
+            );
+            if (!$inventoryClaim || (int) $DB->affectedRows() !== 1) {
+                throw new RuntimeException('Đợt đã bị khóa hoặc đang có thao tác khác; không thể mở khóa Sheet.');
+            }
+
             $updated = $DB->update('glpi_plugin_departmentassets_inventory_sheets', [
                 'status' => 'open',
                 'confirmed_by' => 0,
@@ -105,6 +125,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $sheetId
             )) {
                 throw new RuntimeException('Không ghi được nhật ký mở khóa Sheet.');
+            }
+            $inventoryReleased = $DB->update(
+                'glpi_plugin_departmentassets_inventories',
+                ['status' => 'open'],
+                ['id' => $inventoryId, 'status' => 'sheet_unlocking']
+            );
+            if (!$inventoryReleased || (int) $DB->affectedRows() !== 1) {
+                throw new RuntimeException('Không thể giải phóng khóa cập nhật đợt kiểm kê.');
             }
             $DB->commit();
             $transactionStarted = false;
@@ -275,7 +303,14 @@ echo "<div class='d-flex gap-2'>";
 if ($inventory['status'] === 'closed') {
     echo "<a class='btn btn-outline-success' href='" . plugin_departmentassets_detail_escape($baseUrl . 'post_inventory.php?id=' . $inventoryId) . "'>Xử lý sau kiểm kê</a>";
 }
+if ($inventory['status'] === 'draft' && $canManage
+    && (int) ($_SESSION['glpiactive_entity'] ?? -1) === (int) $inventory['entities_id']) {
+    echo "<a class='btn btn-primary' href='" . plugin_departmentassets_detail_escape($baseUrl . 'review.php?id=' . $inventoryId) . "'>Rà soát phạm vi Draft</a>";
+}
 echo "<a class='btn btn-outline-primary' href='" . plugin_departmentassets_detail_escape($baseUrl . 'report.php?id=' . $inventoryId) . "'>Báo cáo kiểm kê</a><a class='btn btn-secondary' href='inventories.php'>Quay lại danh sách đợt</a></div></div>";
+if ($canManage && PluginDepartmentassetsInventory::canDeleteInventory($inventoryId)) {
+    echo "<div class='alert alert-warning d-flex align-items-center justify-content-between flex-wrap gap-2'><span><strong>Xóa đợt kiểm kê:</strong> chỉ khả dụng khi chưa hoàn thành và chưa chốt. Thao tác sẽ xóa Snapshot và dữ liệu kiểm kê của plugin, không xóa tài sản GLPI.</span><form method='post' onsubmit=\"return confirm('Xóa toàn bộ đợt và dữ liệu Snapshot liên quan? Không thể hoàn tác. Tài sản gốc GLPI sẽ được giữ nguyên.');\">" . Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]) . Html::hidden('inventory_id', ['value' => $inventoryId]) . "<button class='btn btn-danger' name='delete_inventory' value='1'>XÓA ĐỢT & SNAPSHOT</button></form></div>";
+}
 
 if ($message !== '') {
     echo "<div class='alert alert-" . plugin_departmentassets_detail_escape($messageType) . "'>" . plugin_departmentassets_detail_escape($message) . "</div>";

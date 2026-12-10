@@ -23,6 +23,15 @@ function plugin_departmentassets_install()
 }
 
 /**
+ * Upgrade schema without uninstalling or deleting existing inventory records.
+ */
+function plugin_departmentassets_update()
+{
+    require_once __DIR__ . '/inc/inventory.class.php';
+    return PluginDepartmentassetsInventory::installScopeSchema();
+}
+
+/**
  * Keep inventory history and user preferences when uninstalling the plugin.
  * Data removal must be an explicit, separately backed-up administrative task.
  */

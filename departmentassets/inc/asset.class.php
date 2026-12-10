@@ -164,7 +164,7 @@ class PluginDepartmentassetsAsset
     /**
      * Đọc tài sản thuộc các Entity mà người dùng được phép truy cập.
      */
-    private static function getRowsForItemtype($itemtype, &$deniedCount = null)
+    private static function getRowsForItemtype($itemtype, &$deniedCount = null, &$deniedByEntity = null)
     {
         global $DB;
 
@@ -212,6 +212,10 @@ class PluginDepartmentassetsAsset
             if (!self::canReadItem($itemtype, (int) $row['id'])) {
                 if ($deniedCount !== null) {
                     $deniedCount++;
+                }
+                if ($deniedByEntity !== null) {
+                    $entityId = (int) ($row['entities_id'] ?? 0);
+                    $deniedByEntity[$entityId] = ($deniedByEntity[$entityId] ?? 0) + 1;
                 }
                 continue;
             }
@@ -294,7 +298,7 @@ class PluginDepartmentassetsAsset
     /**
      * Lấy toàn bộ tài sản Core và Generic Objects.
      */
-    public static function getAssets($requireAllReadable = false)
+    public static function getAssets($requireAllReadable = false, &$deniedCountOut = null, &$deniedByEntityOut = null)
     {
         $itemtypes = array_unique(array_merge(
             self::getCoreItemtypes(),
@@ -303,14 +307,18 @@ class PluginDepartmentassetsAsset
 
         $assets = [];
         $deniedCount = 0;
+        $deniedByEntity = [];
 
         foreach ($itemtypes as $itemtype) {
-            $rows = self::getRowsForItemtype($itemtype, $deniedCount);
+            $rows = self::getRowsForItemtype($itemtype, $deniedCount, $deniedByEntity);
 
             foreach ($rows as $row) {
                 $assets[] = $row;
             }
         }
+
+        $deniedCountOut = $deniedCount;
+        $deniedByEntityOut = $deniedByEntity;
 
         if ($requireAllReadable && $deniedCount > 0) {
             throw new RuntimeException(
