@@ -8,7 +8,7 @@ class PluginDepartmentassetsPreference
    	     'itemtype'          => 'Loại tài sản',
    	     'name'              => 'Tên tài sản',
    	     'serial'            => 'Số sê-ri',
-   	     'otherserial'       => 'Mã quản lý',
+   	     'otherserial'       => 'Mã tài sản (ezBook)',
    	     'locations_id'      => 'Vị trí',
    	     'users_id'          => 'Người sử dụng',
    	     'user_department'   => 'Phòng ban người sử dụng',
