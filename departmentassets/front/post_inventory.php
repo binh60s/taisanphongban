@@ -378,7 +378,7 @@ echo "</div>";
 
 if ($canManage) {
     echo "<div class='row g-3 mb-3'>";
-    echo "<div class='col-xl-7'><div class='card h-100'><div class='card-header'><strong>Giao việc xử lý sai lệch (BM-09)</strong></div><div class='card-body'>";
+    echo "<div class='col-xl-6'><div class='card h-100'><div class='card-header'><strong>Giao việc xử lý sai lệch (BM-09)</strong></div><div class='card-body'>";
     echo "<form method='post'>" . Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]);
     echo Html::hidden('inventory_id', ['value' => $inventoryId]);
     echo "<div class='mb-2'><label class='form-label'>Tài sản trong snapshot</label><select class='form-select' name='inventory_assets_id' required><option value=''>-- Chọn tài sản --</option>";
@@ -396,7 +396,7 @@ if ($canManage) {
     echo "<button class='btn btn-primary mt-3' name='create_action' value='1'>TẠO CÔNG VIỆC</button></form>";
     echo "</div></div></div>";
 
-    echo "<div class='col-xl-5'><div class='card h-100'><div class='card-header'><strong>Ghi nhận tài sản phát hiện thêm</strong></div><div class='card-body'>";
+    echo "<div class='col-xl-6'><div class='card h-100'><div class='card-header'><strong>Ghi nhận tài sản phát hiện thêm</strong></div><div class='card-body'>";
     echo "<form method='post'>" . Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]);
     echo Html::hidden('inventory_id', ['value' => $inventoryId]);
     echo "<div class='mb-2'><label class='form-label'>Phòng ban / Sheet</label><select class='form-select' name='sheet_id' required><option value=''>-- Chọn phòng ban --</option>";
