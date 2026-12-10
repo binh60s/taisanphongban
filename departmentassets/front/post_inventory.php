@@ -319,6 +319,21 @@ if ($sheetIds) {
     }
 }
 
+$assignableUsers = [];
+if ($canManage) {
+    $userScope = getEntitiesRestrictCriteria('glpi_users');
+    $userScope['is_active'] = 1;
+    $userScope['is_deleted'] = 0;
+    foreach ($DB->request([
+        'SELECT' => ['id', 'name', 'realname', 'firstname'],
+        'FROM' => 'glpi_users',
+        'WHERE' => $userScope,
+        'ORDER' => 'name ASC',
+    ]) as $userRow) {
+        $assignableUsers[(int) $userRow['id']] = getUserName((int) $userRow['id']);
+    }
+}
+
 $openActions = 0;
 foreach ($actions as $action) {
     if ($action['status'] !== 'completed') {
@@ -331,7 +346,7 @@ Html::header('Xử lý sau kiểm kê', $_SERVER['PHP_SELF'], 'tools', 'departme
 echo "<div class='container-fluid'>";
 echo "<div class='d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3'>";
 echo "<div><h2>Xử lý sau kiểm kê</h2><div class='text-muted'>" . plugin_departmentassets_post_escape($inventory['code']) . " · " . plugin_departmentassets_post_escape($inventory['name']) . "</div></div>";
-echo "<div class='d-flex gap-2'><a class='btn btn-outline-primary' href='" . plugin_departmentassets_post_escape($baseUrl . 'report.php?id=' . $inventoryId) . "'>Báo cáo kiểm kê</a><a class='btn btn-secondary' href='" . plugin_departmentassets_post_escape($baseUrl . 'inventory.php?id=' . $inventoryId) . "'>Quay lại đợt</a></div></div>";
+echo "<div class='d-flex gap-2'><button class='btn btn-outline-secondary' type='button' onclick='window.print()'>In BM-09</button><a class='btn btn-outline-primary' href='" . plugin_departmentassets_post_escape($baseUrl . 'report.php?id=' . $inventoryId) . "'>Báo cáo kiểm kê</a><a class='btn btn-secondary' href='" . plugin_departmentassets_post_escape($baseUrl . 'inventory.php?id=' . $inventoryId) . "'>Quay lại đợt</a></div></div>";
 
 if ($message !== '') {
     echo "<div class='alert alert-" . plugin_departmentassets_post_escape($messageType) . "'>" . plugin_departmentassets_post_escape($message) . "</div>";
@@ -363,7 +378,11 @@ if ($canManage) {
     }
     echo "</select></div>";
     echo "<div class='mb-2'><label class='form-label'>Nội dung / biện pháp xử lý</label><textarea class='form-control' name='action_text' rows='2' required maxlength='6000'></textarea></div>";
-    echo "<div class='row g-2'><div class='col-md-6'><label class='form-label'>Giao cho (User ID GLPI)</label><input class='form-control' type='number' min='0' name='assigned_to' value='0'><div class='form-text'>Nhập ID User; để 0 nếu chưa phân công.</div></div><div class='col-md-6'><label class='form-label'>Hạn xử lý</label><input class='form-control' type='date' name='due_date'></div></div>";
+    echo "<div class='row g-2'><div class='col-md-6'><label class='form-label'>Giao cho</label><select class='form-select' name='assigned_to'><option value='0'>-- Chưa phân công --</option>";
+    foreach ($assignableUsers as $userId => $userName) {
+        echo "<option value='" . (int) $userId . "'>" . plugin_departmentassets_post_escape($userName) . "</option>";
+    }
+    echo "</select></div><div class='col-md-6'><label class='form-label'>Hạn xử lý</label><input class='form-control' type='date' name='due_date'></div></div>";
     echo "<button class='btn btn-primary mt-3' name='create_action' value='1'>TẠO CÔNG VIỆC</button></form>";
     echo "</div></div></div>";
 
