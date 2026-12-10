@@ -63,17 +63,19 @@ class PluginDepartmentassetsPreference
         $available = self::getAvailableColumns();
 
         // Nâng cấp cấu hình đã lưu trước đây:
-        // tự bật cột ngày bắt đầu sử dụng cho người dùng hiện hữu
-        // mà không thay đổi các cột hoặc thứ tự họ đã chọn.
+        // bổ sung các cột mới vào cuối thứ tự và bật mặc định,
+        // nhưng không làm hiện lại cột mà người dùng đã chủ động ẩn.
         $needsUpdate = false;
 
         if (!in_array('use_date', $order, true)) {
             $order[] = 'use_date';
+            $visible[] = 'use_date';
             $needsUpdate = true;
         }
 
-        if (!in_array('use_date', $visible, true)) {
-            $visible[] = 'use_date';
+        if (!in_array('otherserial', $order, true)) {
+            $order[] = 'otherserial';
+            $visible[] = 'otherserial';
             $needsUpdate = true;
         }
 
