@@ -846,23 +846,26 @@ class PluginDepartmentassetsInventory
             if (!self::canDeleteInventory($inventoryId)) {
                 throw new RuntimeException('Chỉ được xóa đợt khi chưa hoàn thành và chưa chốt.');
             }
-            $current = $DB->request([
-                'SELECT' => ['status'],
-                'FROM' => 'glpi_plugin_departmentassets_inventories',
-                'WHERE' => ['id' => $inventoryId],
-                'LIMIT' => 1,
-            ])->current();
-            if (!$current || !in_array($current['status'], ['draft', 'open'], true)) {
-                throw new RuntimeException('Đợt đã thay đổi trạng thái; không thể xóa.');
-            }
-            // Claim the inventory row so Snapshot creation and closing cannot race deletion.
-            $claimed = $DB->update(
-                'glpi_plugin_departmentassets_inventories',
-                ['status' => 'deleting'],
-                ['id' => $inventoryId, 'status' => $current['status']]
-            );
+            // Atomically claim only an incomplete inventory. The SQL condition is re-evaluated
+            // after any concurrent Sheet confirmation releases its parent-row lock.
+            $claimSql = "UPDATE `glpi_plugin_departmentassets_inventories` AS i
+                SET i.`status` = 'deleting'
+                WHERE i.`id` = " . $inventoryId . "
+                  AND i.`status` IN ('draft', 'open')
+                  AND (
+                    i.`status` = 'draft'
+                    OR NOT EXISTS (
+                        SELECT 1 FROM `glpi_plugin_departmentassets_inventory_sheets` s
+                        WHERE s.`inventories_id` = i.`id`
+                    )
+                    OR EXISTS (
+                        SELECT 1 FROM `glpi_plugin_departmentassets_inventory_sheets` s
+                        WHERE s.`inventories_id` = i.`id` AND s.`status` <> 'confirmed'
+                    )
+                  )";
+            $claimed = $DB->queryOrDie($claimSql, 'Claim incomplete inventory for deletion');
             if (!$claimed || (int) $DB->affectedRows() !== 1) {
-                throw new RuntimeException('Đợt đã được thay đổi bởi thao tác khác; vui lòng tải lại.');
+                throw new RuntimeException('Đợt đã hoàn thành, đã chốt hoặc đang được thao tác khác; không thể xóa.');
             }
             $assetIds = [];
             foreach ($DB->request([
