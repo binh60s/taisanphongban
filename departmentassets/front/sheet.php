@@ -12,6 +12,14 @@ function plugin_departmentassets_sheet_escape($value)
     return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+
+function plugin_departmentassets_sheet_entity_label($value)
+{
+    $value = html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $parts = preg_split('/\\s*>\\s*/u', $value);
+    $label = trim((string) end($parts));
+    return $label !== '' ? $label : '—';
+}
 $sheetId = (int) ($_GET['id'] ?? $_POST['sheet_id'] ?? 0);
 $sheet = $sheetId > 0 ? $DB->request([
     'SELECT' => ['id', 'inventories_id', 'entities_id', 'name', 'status', 'checked_by', 'checked_at', 'confirmed_by', 'confirmed_at'],
@@ -381,7 +389,9 @@ if (!$assets) {
         $locationName = (int) $asset['locations_id'] > 0
             ? Dropdown::getDropdownName('glpi_locations', (int) $asset['locations_id'])
             : '—';
-        $assetEntityName = Dropdown::getDropdownName('glpi_entities', (int) $asset['asset_entities_id']);
+        $assetEntityName = plugin_departmentassets_sheet_entity_label(
+            Dropdown::getDropdownName('glpi_entities', (int) $asset['asset_entities_id'])
+        );
         $isPresent = (int) ($result['is_present'] ?? 0) === 1;
         $note = (string) ($result['note'] ?? '');
 
@@ -517,4 +527,5 @@ if ($canConfirm) {
     echo "<button class='btn btn-success' type='submit' name='sheet_confirm' value='1'>XÁC NHẬN SHEET</button></form>";
     echo "</div></div>";
 }
+echo "<div class='departmentassets-page-bottom-spacing' aria-hidden='true'><br><br><br><br></div>";
 Html::footer();
