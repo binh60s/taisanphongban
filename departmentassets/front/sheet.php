@@ -363,7 +363,7 @@ echo "<th data-sort-index='1' tabindex='0' role='button' style='cursor:pointer;w
 echo "<th data-sort-index='2' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Vị trí <span class='sheet-sort-indicator'>↕</span></th>";
 echo "<th data-sort-index='3' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Tên tài sản (snapshot) <span class='sheet-sort-indicator'>↕</span></th>";
 echo "<th data-sort-index='4' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Serial <span class='sheet-sort-indicator'>↕</span></th>";
-echo "<th data-sort-index='5' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Other serial <span class='sheet-sort-indicator'>↕</span></th>";
+echo "<th data-sort-index='5' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Mã tài sản (ezBook) <span class='sheet-sort-indicator'>↕</span></th>";
 echo "<th data-sort-index='6' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Entity tài sản <span class='sheet-sort-indicator'>↕</span></th>";
 echo "<th data-sort-index='7' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Người sử dụng <span class='sheet-sort-indicator'>↕</span></th>";
 echo "<th data-sort-index='8' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;width:70px;'>Kết quả kiểm kê <span class='sheet-sort-indicator'>↕</span></th>";
