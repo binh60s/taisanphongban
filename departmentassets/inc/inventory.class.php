@@ -732,7 +732,7 @@ class PluginDepartmentassetsInventory
             }
         }
         ksort($byEntity);
-        $scopeHash = self::buildScopeHash($assets, $excludedAssets, $excludedSheets, $links);
+        $scopeHash = self::buildScopeHash($assets, $excludedAssets, $excludedSheets, $links, $deniedByEntity);
         return [
             'inventory' => $inventory,
             'scope_hash' => $scopeHash,
