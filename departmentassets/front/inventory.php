@@ -19,17 +19,32 @@ function plugin_departmentassets_user_label($userId)
 }
 
 $inventoryId = (int) ($_GET['id'] ?? $_POST['inventory_id'] ?? 0);
-$inventoryScope = getEntitiesRestrictCriteria('glpi_plugin_departmentassets_inventories');
-$inventoryScope['id'] = $inventoryId;
 $inventory = $inventoryId > 0 ? $DB->request([
     'SELECT' => ['id', 'name', 'code', 'entities_id', 'status', 'planned_start', 'planned_end',
         'snapshot_at', 'locked_at', 'closed_by', 'closed_at', 'date_creation'],
     'FROM' => 'glpi_plugin_departmentassets_inventories',
-    'WHERE' => $inventoryScope,
+    'WHERE' => ['id' => $inventoryId],
     'LIMIT' => 1,
 ])->current() : null;
 
-if (!$inventory) {
+$accessibleSheet = null;
+if ($inventory) {
+    // Department access is determined by the Sheet Entity, not the inventory parent Entity.
+    $sheetScope = getEntitiesRestrictCriteria('glpi_plugin_departmentassets_inventory_sheets');
+    $sheetScope['inventories_id'] = $inventoryId;
+    $accessibleSheet = $DB->request([
+        'SELECT' => ['id'],
+        'FROM' => 'glpi_plugin_departmentassets_inventory_sheets',
+        'WHERE' => $sheetScope,
+        'LIMIT' => 1,
+    ])->current();
+}
+
+$canManageInventoryEntity = $inventory
+    && Session::haveRight('config', UPDATE)
+    && Session::haveAccessToEntity((int) $inventory['entities_id']);
+
+if (!$inventory || (!$accessibleSheet && !$canManageInventoryEntity)) {
     Html::displayNotFoundError();
     exit;
 }
