@@ -178,11 +178,13 @@ if ($inventory['status'] === 'closed') {
 }
 echo "</div></div></div>";
 
-echo "<div class='card mb-3'><div class='card-header'><strong>Tổng hợp theo phòng ban</strong></div><div class='table-responsive'><table class='table table-striped mb-0'><thead><tr><th>Phòng ban / Sheet</th><th class='text-end'>Tài sản</th><th class='text-end'>Có</th><th class='text-end'>Không</th><th>Trạng thái</th><th>Người xác nhận</th><th>Thời điểm</th></tr></thead><tbody>";
+echo "<div class='card mb-3'><div class='card-header'><strong>Tổng hợp theo phòng ban</strong></div><div class='table-responsive'><table class='table table-striped mb-0'><thead><tr><th>Phòng ban / Sheet</th><th class='text-end'>Tài sản</th><th class='text-end'>Có</th><th class='text-end'>Không</th><th>Trạng thái</th><th>Người lưu</th><th>Thời điểm lưu</th><th>Người xác nhận</th><th>Thời điểm xác nhận</th></tr></thead><tbody>";
 foreach ($sheets as $sheet) {
     echo "<tr><td>" . plugin_departmentassets_report_escape($sheet['name']) . "</td>";
     echo "<td class='text-end'>" . (int) $sheet['assets'] . "</td><td class='text-end'>" . (int) $sheet['present'] . "</td><td class='text-end'>" . (int) $sheet['absent'] . "</td>";
     echo "<td>" . ($sheet['status'] === 'confirmed' ? 'Đã xác nhận' : 'Chờ xác nhận') . "</td>";
+    echo "<td>" . plugin_departmentassets_report_escape(plugin_departmentassets_report_user($sheet['checked_by'])) . "</td>";
+    echo "<td>" . plugin_departmentassets_report_escape($sheet['checked_at'] ?: '—') . "</td>";
     echo "<td>" . plugin_departmentassets_report_escape(plugin_departmentassets_report_user($sheet['confirmed_by'])) . "</td>";
     echo "<td>" . plugin_departmentassets_report_escape($sheet['confirmed_at'] ?: '—') . "</td></tr>";
 }
