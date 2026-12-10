@@ -674,7 +674,7 @@ class PluginDepartmentassetsInventory
             $key = $asset['itemtype'] . ':' . (int) $asset['id'];
             $assetEntities[$key] = $entityId;
             if (!isset($byEntity[$entityId])) {
-                $byEntity[$entityId] = ['entities_id' => $entityId, 'assets' => 0, 'included' => 0, 'excluded' => 0, 'items' => []];
+                $byEntity[$entityId] = ['entities_id' => $entityId, 'assets' => 0, 'included' => 0, 'excluded' => 0, 'denied' => 0, 'items' => []];
             }
             $byEntity[$entityId]['assets']++;
             $excluded = isset($excludedAssets[$key]) || isset($excludedSheets[$entityId]);
@@ -699,7 +699,7 @@ class PluginDepartmentassetsInventory
         foreach ($byEntity as $entityId => &$entitySummary) {
             if (isset($excludedSheets[(int) $entityId])) {
                 $entitySummary['included'] = 0;
-                $entitySummary['excluded'] = $entitySummary['assets'];
+                $entitySummary['excluded'] = $entitySummary['assets'] + $entitySummary['denied'];
             }
         }
         unset($entitySummary);
