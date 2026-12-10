@@ -561,6 +561,22 @@ class PluginDepartmentassetsInventory
             $excludedSheets[(int) $row['entities_id']] = $row;
         }
         $byEntity = [];
+        foreach ($DB->request([
+            'SELECT' => ['id'],
+            'FROM' => 'glpi_entities',
+            'ORDER' => 'completename ASC',
+        ]) as $entityRow) {
+            $entityId = (int) $entityRow['id'];
+            if (Session::haveAccessToEntity($entityId)) {
+                $byEntity[$entityId] = [
+                    'entities_id' => $entityId,
+                    'assets' => 0,
+                    'included' => 0,
+                    'excluded' => 0,
+                    'items' => [],
+                ];
+            }
+        }
         $assetEntities = [];
         foreach ($assets as $asset) {
             $entityId = (int) $asset['entities_id'];
