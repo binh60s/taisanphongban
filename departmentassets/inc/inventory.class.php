@@ -134,6 +134,27 @@ class PluginDepartmentassetsInventory
             `date_creation` datetime DEFAULT NULL,
             PRIMARY KEY (`id`), KEY `inventories_id` (`inventories_id`), KEY `assigned_to` (`assigned_to`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
+        $queries[] = "CREATE TABLE IF NOT EXISTS `glpi_plugin_departmentassets_inventory_exclusions` (
+            `id` int unsigned NOT NULL AUTO_INCREMENT,
+            `inventories_id` int unsigned NOT NULL,
+            `itemtype` varchar(100) NOT NULL,
+            `items_id` int unsigned NOT NULL,
+            `reason` text NOT NULL,
+            `users_id` int unsigned NOT NULL DEFAULT 0,
+            `date_creation` datetime DEFAULT NULL,
+            PRIMARY KEY (`id`), UNIQUE KEY `uniq_inventory_asset_exclusion` (`inventories_id`, `itemtype`, `items_id`),
+            KEY `inventories_id` (`inventories_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
+        $queries[] = "CREATE TABLE IF NOT EXISTS `glpi_plugin_departmentassets_inventory_sheet_exclusions` (
+            `id` int unsigned NOT NULL AUTO_INCREMENT,
+            `inventories_id` int unsigned NOT NULL,
+            `entities_id` int unsigned NOT NULL,
+            `reason` text NOT NULL,
+            `users_id` int unsigned NOT NULL DEFAULT 0,
+            `date_creation` datetime DEFAULT NULL,
+            PRIMARY KEY (`id`), UNIQUE KEY `uniq_inventory_sheet_exclusion` (`inventories_id`, `entities_id`),
+            KEY `inventories_id` (`inventories_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
         $queries[] = "CREATE TABLE IF NOT EXISTS `glpi_plugin_departmentassets_inventory_logs` (
             `id` int unsigned NOT NULL AUTO_INCREMENT,
             `inventories_id` int unsigned NOT NULL,
@@ -296,52 +317,67 @@ class PluginDepartmentassetsInventory
             }
 
             require_once __DIR__ . '/asset.class.php';
-            // Never create a partial snapshot when the active profile cannot read every in-scope asset.
-            $assets = PluginDepartmentassetsAsset::getAssets(true);
+            $deniedCount = 0;
+            $assets = PluginDepartmentassetsAsset::getAssets(true, $deniedCount);
             $now = date('Y-m-d H:i:s');
-
-            $computerEntities = [];
-            foreach ($assets as $asset) {
-                if ($asset['itemtype'] === 'Computer') {
-                    $computerEntities[(int) $asset['id']] = (int) $asset['entities_id'];
-                }
+            $excludedAssets = [];
+            foreach ($DB->request([
+                'SELECT' => ['itemtype', 'items_id'],
+                'FROM' => 'glpi_plugin_departmentassets_inventory_exclusions',
+                'WHERE' => ['inventories_id' => $inventoryId],
+            ]) as $excluded) {
+                $excludedAssets[$excluded['itemtype'] . ':' . (int) $excluded['items_id']] = true;
             }
-
-            // A device linked to computers in different Entities has no unambiguous
-            // department sheet; abort rather than choosing the last parent encountered.
+            $excludedSheets = [];
+            foreach ($DB->request([
+                'SELECT' => ['entities_id'],
+                'FROM' => 'glpi_plugin_departmentassets_inventory_sheet_exclusions',
+                'WHERE' => ['inventories_id' => $inventoryId],
+            ]) as $excluded) {
+                $excludedSheets[(int) $excluded['entities_id']] = true;
+            }
+            $assetEntities = [];
+            foreach ($assets as $asset) {
+                $assetEntities[$asset['itemtype'] . ':' . (int) $asset['id']] = (int) $asset['entities_id'];
+            }
             $links = [];
-            $parentEntities = [];
             if ($DB->tableExists('glpi_computers_items')) {
                 foreach ($DB->request([
                     'SELECT' => ['computers_id', 'itemtype', 'items_id'],
                     'FROM' => 'glpi_computers_items',
                 ]) as $link) {
-                    $computerId = (int) $link['computers_id'];
-                    if (!isset($computerEntities[$computerId])) {
-                        continue;
-                    }
+                    $computerKey = 'Computer:' . (int) $link['computers_id'];
                     $linkedType = (string) $link['itemtype'];
                     $linkedId = (int) $link['items_id'];
+                    $linkedKey = $linkedType . ':' . $linkedId;
+                    if (!isset($assetEntities[$computerKey]) || !isset($assetEntities[$linkedKey])) {
+                        continue;
+                    }
+                    if (
+                        $assetEntities[$computerKey] !== $assetEntities[$linkedKey]
+                        && !isset($excludedAssets[$computerKey])
+                        && !isset($excludedAssets[$linkedKey])
+                        && !isset($excludedSheets[$assetEntities[$computerKey]])
+                        && !isset($excludedSheets[$assetEntities[$linkedKey]])
+                    ) {
+                        throw new RuntimeException('Linked computer and peripheral belong to different Entities. Correct GLPI assignment or explicitly exclude one before Snapshot.');
+                    }
                     $links[] = [
-                        'computers_id' => $computerId,
+                        'computers_id' => (int) $link['computers_id'],
                         'itemtype' => $linkedType,
                         'items_id' => $linkedId,
                     ];
-                    $key = $linkedType . ':' . $linkedId;
-                    $parentEntity = $computerEntities[$computerId];
-                    if (isset($parentEntities[$key]) && $parentEntities[$key] !== $parentEntity) {
-                        throw new RuntimeException('Linked device has parent computers in different Entities.');
-                    }
-                    $parentEntities[$key] = $parentEntity;
                 }
             }
-
             $sheets = [];
             $snapshotKeys = [];
             foreach ($assets as $asset) {
                 $assetEntity = (int) $asset['entities_id'];
                 $assetKey = $asset['itemtype'] . ':' . (int) $asset['id'];
-                $sheetEntity = $parentEntities[$assetKey] ?? $assetEntity;
+                $sheetEntity = $assetEntity;
+                if (isset($excludedAssets[$assetKey]) || isset($excludedSheets[$sheetEntity])) {
+                    continue;
+                }
 
                 if (!Session::haveAccessToEntity($sheetEntity)) {
                     throw new RuntimeException('Asset sheet Entity is outside the active access scope.');
@@ -489,4 +525,239 @@ class PluginDepartmentassetsInventory
             return false;
         }
     }
+    public static function getDraftPreview($inventoryId)
+    {
+        global $DB;
+        $inventoryId = (int) $inventoryId;
+        $inventory = $DB->request([
+            'SELECT' => ['id', 'name', 'code', 'entities_id', 'status'],
+            'FROM' => 'glpi_plugin_departmentassets_inventories',
+            'WHERE' => ['id' => $inventoryId],
+            'LIMIT' => 1,
+        ])->current();
+        if (!$inventory || $inventory['status'] !== 'draft'
+            || !Session::haveRight('config', UPDATE)
+            || (int) ($_SESSION['glpiactive_entity'] ?? -1) !== (int) $inventory['entities_id']
+            || !Session::haveAccessToEntity((int) $inventory['entities_id'])) {
+            return false;
+        }
+        require_once __DIR__ . '/asset.class.php';
+        $deniedCount = 0;
+        $assets = PluginDepartmentassetsAsset::getAssets(false, $deniedCount);
+        $excludedAssets = [];
+        foreach ($DB->request([
+            'SELECT' => ['itemtype', 'items_id', 'reason', 'users_id', 'date_creation'],
+            'FROM' => 'glpi_plugin_departmentassets_inventory_exclusions',
+            'WHERE' => ['inventories_id' => $inventoryId],
+        ]) as $row) {
+            $excludedAssets[$row['itemtype'] . ':' . (int) $row['items_id']] = $row;
+        }
+        $excludedSheets = [];
+        foreach ($DB->request([
+            'SELECT' => ['entities_id', 'reason', 'users_id', 'date_creation'],
+            'FROM' => 'glpi_plugin_departmentassets_inventory_sheet_exclusions',
+            'WHERE' => ['inventories_id' => $inventoryId],
+        ]) as $row) {
+            $excludedSheets[(int) $row['entities_id']] = $row;
+        }
+        $byEntity = [];
+        $assetEntities = [];
+        foreach ($assets as $asset) {
+            $entityId = (int) $asset['entities_id'];
+            $key = $asset['itemtype'] . ':' . (int) $asset['id'];
+            $assetEntities[$key] = $entityId;
+            if (!isset($byEntity[$entityId])) {
+                $byEntity[$entityId] = ['entities_id' => $entityId, 'assets' => 0, 'included' => 0, 'excluded' => 0, 'items' => []];
+            }
+            $byEntity[$entityId]['assets']++;
+            $excluded = isset($excludedAssets[$key]) || isset($excludedSheets[$entityId]);
+            $byEntity[$entityId][$excluded ? 'excluded' : 'included']++;
+            $asset['is_excluded'] = $excluded;
+            $asset['exclusion_reason'] = $excludedAssets[$key]['reason'] ?? ($excludedSheets[$entityId]['reason'] ?? '');
+            $byEntity[$entityId]['items'][] = $asset;
+        }
+        $conflicts = [];
+        if ($DB->tableExists('glpi_computers_items')) {
+            foreach ($DB->request([
+                'SELECT' => ['computers_id', 'itemtype', 'items_id'],
+                'FROM' => 'glpi_computers_items',
+            ]) as $link) {
+                $computerKey = 'Computer:' . (int) $link['computers_id'];
+                $linkedKey = (string) $link['itemtype'] . ':' . (int) $link['items_id'];
+                if (isset($assetEntities[$computerKey], $assetEntities[$linkedKey])
+                    && $assetEntities[$computerKey] !== $assetEntities[$linkedKey]) {
+                    $conflicts[] = [
+                        'computer_id' => (int) $link['computers_id'],
+                        'itemtype' => (string) $link['itemtype'],
+                        'items_id' => (int) $link['items_id'],
+                        'computer_entity' => $assetEntities[$computerKey],
+                        'asset_entity' => $assetEntities[$linkedKey],
+                    ];
+                }
+            }
+        }
+        ksort($byEntity);
+        return [
+            'inventory' => $inventory,
+            'entities' => $byEntity,
+            'assets' => $assets,
+            'excluded_assets' => $excludedAssets,
+            'excluded_sheets' => $excludedSheets,
+            'denied_count' => $deniedCount,
+            'conflicts' => $conflicts,
+        ];
+    }
+
+    public static function updateDraftExclusion($inventoryId, $type, $itemtype, $itemId, $entityId, $reason, $exclude)
+    {
+        global $DB;
+        $inventoryId = (int) $inventoryId;
+        $itemId = (int) $itemId;
+        $entityId = (int) $entityId;
+        $reason = trim((string) $reason);
+        if ($inventoryId <= 0 || !Session::haveRight('config', UPDATE)
+            || $reason === '' || mb_strlen($reason, 'UTF-8') > 2000) {
+            return false;
+        }
+        $inventory = $DB->request([
+            'SELECT' => ['id', 'status', 'entities_id'],
+            'FROM' => 'glpi_plugin_departmentassets_inventories',
+            'WHERE' => ['id' => $inventoryId],
+            'LIMIT' => 1,
+        ])->current();
+        if (!$inventory || $inventory['status'] !== 'draft'
+            || (int) ($_SESSION['glpiactive_entity'] ?? -1) !== (int) $inventory['entities_id']
+            || !Session::haveAccessToEntity((int) $inventory['entities_id'])) {
+            return false;
+        }
+        if ($type === 'asset' && $itemId > 0 && preg_match('/^[A-Za-z][A-Za-z0-9_]*$/', (string) $itemtype)) {
+            $table = 'glpi_plugin_departmentassets_inventory_exclusions';
+            $where = ['inventories_id' => $inventoryId, 'itemtype' => $itemtype, 'items_id' => $itemId];
+            $values = $where;
+            $description = 'Tài sản ' . $itemtype . ' #' . $itemId;
+        } elseif ($type === 'sheet' && $entityId >= 0) {
+            $table = 'glpi_plugin_departmentassets_inventory_sheet_exclusions';
+            $where = ['inventories_id' => $inventoryId, 'entities_id' => $entityId];
+            $values = $where;
+            $description = 'Sheet Entity #' . $entityId;
+        } else {
+            return false;
+        }
+        $started = false;
+        try {
+            $DB->beginTransaction();
+            $started = true;
+            if ($exclude) {
+                $existing = $DB->request(['SELECT' => ['id'], 'FROM' => $table, 'WHERE' => $where, 'LIMIT' => 1])->current();
+                $data = [
+                    'reason' => $reason,
+                    'users_id' => (int) Session::getLoginUserID(),
+                    'date_creation' => date('Y-m-d H:i:s'),
+                ];
+                if ($existing) {
+                    $ok = $DB->update($table, $data, ['id' => (int) $existing['id']]);
+                } else {
+                    $ok = $DB->insert($table, $values + $data);
+                }
+                $action = 'draft_scope_excluded';
+                $details = 'Loại ' . $description . '. Lý do: ' . $reason;
+            } else {
+                $ok = $DB->delete($table, $where);
+                $action = 'draft_scope_restored';
+                $details = 'Khôi phục ' . $description . '. Lý do: ' . $reason;
+            }
+            if (!$ok || !self::log($inventoryId, $action, $details)) {
+                throw new RuntimeException('Không lưu được thay đổi phạm vi Draft hoặc nhật ký.');
+            }
+            $DB->commit();
+            $started = false;
+            return true;
+        } catch (Throwable $e) {
+            if ($started) $DB->rollBack();
+            Toolbox::logInFile('departmentassets', 'Draft scope update failed: ' . $e->getMessage() . PHP_EOL);
+            return false;
+        }
+    }
+
+    public static function canDeleteInventory($inventoryId)
+    {
+        global $DB;
+        $inventory = $DB->request([
+            'SELECT' => ['id', 'status', 'entities_id', 'closed_at'],
+            'FROM' => 'glpi_plugin_departmentassets_inventories',
+            'WHERE' => ['id' => (int) $inventoryId],
+            'LIMIT' => 1,
+        ])->current();
+        if (!$inventory || !Session::haveRight('config', UPDATE)
+            || !Session::haveAccessToEntity((int) $inventory['entities_id'])
+            || !in_array($inventory['status'], ['draft', 'open'], true)
+            || !empty($inventory['closed_at'])) {
+            return false;
+        }
+        if ($inventory['status'] === 'draft') return true;
+        $count = 0;
+        $confirmed = 0;
+        foreach ($DB->request([
+            'SELECT' => ['status'],
+            'FROM' => 'glpi_plugin_departmentassets_inventory_sheets',
+            'WHERE' => ['inventories_id' => (int) $inventoryId],
+        ]) as $sheet) {
+            $count++;
+            if ($sheet['status'] === 'confirmed') $confirmed++;
+        }
+        return $count === 0 || $confirmed < $count;
+    }
+
+    public static function deleteInventory($inventoryId)
+    {
+        global $DB;
+        $inventoryId = (int) $inventoryId;
+        if ($inventoryId <= 0) return false;
+        $started = false;
+        try {
+            $DB->beginTransaction();
+            $started = true;
+            if (!self::canDeleteInventory($inventoryId)) {
+                throw new RuntimeException('Chỉ được xóa đợt khi chưa hoàn thành và chưa chốt.');
+            }
+            $assetIds = [];
+            foreach ($DB->request([
+                'SELECT' => ['id'],
+                'FROM' => 'glpi_plugin_departmentassets_inventory_assets',
+                'WHERE' => ['inventories_id' => $inventoryId],
+            ]) as $asset) $assetIds[] = (int) $asset['id'];
+            if ($assetIds) {
+                $DB->delete('glpi_plugin_departmentassets_inventory_results', ['inventory_assets_id' => $assetIds]);
+            }
+            $tables = [
+                'glpi_plugin_departmentassets_inventory_actions',
+                'glpi_plugin_departmentassets_inventory_approvals',
+                'glpi_plugin_departmentassets_inventory_documents',
+                'glpi_plugin_departmentassets_inventory_discoveries',
+                'glpi_plugin_departmentassets_inventory_relations',
+                'glpi_plugin_departmentassets_inventory_logs',
+                'glpi_plugin_departmentassets_inventory_exclusions',
+                'glpi_plugin_departmentassets_inventory_sheet_exclusions',
+                'glpi_plugin_departmentassets_inventory_assets',
+                'glpi_plugin_departmentassets_inventory_sheets',
+            ];
+            foreach ($tables as $table) {
+                if ($DB->tableExists($table) && !$DB->delete($table, ['inventories_id' => $inventoryId])) {
+                    throw new RuntimeException('Không xóa được dữ liệu liên quan trong ' . $table);
+                }
+            }
+            if (!$DB->delete('glpi_plugin_departmentassets_inventories', ['id' => $inventoryId])) {
+                throw new RuntimeException('Không xóa được đợt kiểm kê.');
+            }
+            $DB->commit();
+            $started = false;
+            Toolbox::logInFile('departmentassets', 'Deleted incomplete inventory #' . $inventoryId . '; original GLPI assets and Documents were preserved.' . PHP_EOL);
+            return true;
+        } catch (Throwable $e) {
+            if ($started) $DB->rollBack();
+            Toolbox::logInFile('departmentassets', 'Inventory deletion failed for #' . $inventoryId . ': ' . $e->getMessage() . PHP_EOL);
+            return false;
+        }
+    }
+
 }
