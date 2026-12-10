@@ -22,7 +22,7 @@ Bổ sung module kiểm kê cho plugin GLPI 10.0.x. Không thay thế danh sách
 3. Với bản 1.0.11, vào Setup > Plugins, chọn Uninstall rồi Install lại để chạy nâng cấp schema. Hook uninstall giữ nguyên dữ liệu; thao tác cài đặt sẽ thêm thông tin lưu ở cấp Sheet và chuyển kết quả cũ sang Boolean. Không thao tác nếu chưa có bản sao lưu.
 4. Kết quả cũ được chuyển theo quy tắc: found/checked = 1 (Có); các trạng thái còn lại = 0 (Không). Dữ liệu hiện tại của hệ thống TS24 đã được kiểm tra gồm 584 dòng pending, vì vậy cả 584 dòng sẽ thành 0 (Không). Không còn trạng thái Chưa kiểm.
 5. Mỗi Sheet có một nút SAVE để lưu toàn bộ checkbox và ghi chú trong một transaction. Người lưu và thời điểm lưu gần nhất được ghi ở cấp Sheet.
-6. Mở Tools > Quản lý kiểm kê.
+6. Mở Tools > Trưởng ban kiểm kê.
 5. Tạo đợt ở phạm vi Entity phù hợp. Khi chốt snapshot toàn công ty, người thao tác phải chọn Root entity và có quyền truy cập đệ quy đến các phòng ban cần kiểm kê.
 6. Kiểm tra số lượng và phạm vi phiếu trước khi triển khai kiểm kê thực tế.
 
@@ -37,7 +37,7 @@ Bổ sung module kiểm kê cho plugin GLPI 10.0.x. Không thay thế danh sách
 
 ## Quy trình xác nhận và chốt đợt (1.0.12)
 
-1. Quản lý kiểm kê (tài khoản có quyền GLPI `config UPDATE`) tạo đợt và tạo snapshot như trước.
+1. Trưởng ban kiểm kê (tài khoản có quyền GLPI `config UPDATE`) tạo đợt và tạo snapshot như trước.
 2. Tại trang chi tiết đợt, quản lý phân công một User đang hoạt động cho từng Sheet. Chọn trưởng phòng/người đại diện phòng ban có quyền truy cập Entity tương ứng trong GLPI.
 3. Nhân viên kiểm kê cập nhật checkbox Có/Không và ghi chú, sau đó nhấn SAVE. Mỗi lần lưu cập nhật người lưu/thời điểm lưu ở cấp Sheet và ghi nhật ký thao tác.
 4. User được phân công mở Sheet, rà soát kết quả và nhấn **XÁC NHẬN SHEET**. Quản lý có quyền `config UPDATE` cũng có thể xác nhận thay người được phân công trong trường hợp cần xử lý ngoại lệ. Xác nhận chỉ thực hiện sau khi Sheet đã được SAVE.
@@ -52,3 +52,11 @@ Bổ sung module kiểm kê cho plugin GLPI 10.0.x. Không thay thế danh sách
 - Giữ nguyên dữ liệu các bảng hiện tại; migration chỉ bổ sung hai cột nếu chưa tồn tại.
 - Sau khi cập nhật mã nguồn, vào Setup > Plugins, chọn Department Assets > Uninstall rồi Install lại để chạy schema migration. Hook Uninstall giữ nguyên dữ liệu kiểm kê. Vẫn cần sao lưu database trước khi thực hiện.
 - Phiên bản này vẫn dùng quyền quản trị đợt hiện có: tạo snapshot, phân công và chốt đợt yêu cầu GLPI `config UPDATE`; xác nhận Sheet cho User được phân công (hoặc quản lý có quyền trên). User được phân công phải có quyền truy cập Entity của Sheet.
+
+
+## Quy trình xác nhận và mở khóa Sheet (1.0.13)
+
+- Không phân công người xác nhận thủ công trên từng Sheet. Người xác nhận được xác định theo quyền truy cập Entity và Profile GLPI.
+- Người có quyền `config UPDATE` và quyền truy cập Entity của đợt (Trưởng ban kiểm kê) có thể mở khóa Sheet đã xác nhận khi đợt còn mở.
+- Mở khóa chuyển Sheet về trạng thái `open`, xóa thông tin xác nhận hiện hành để phòng ban xác nhận lại; không xóa kết quả kiểm kê, ghi chú hoặc lịch sử phê duyệt.
+- Hệ thống ghi nhật ký người thực hiện và thời điểm khóa/mở; không yêu cầu nhập lý do.
