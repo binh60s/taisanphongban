@@ -116,15 +116,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 
-    if (isset($_POST['create_snapshot'])) {
-        $inventoryId = (int) ($_POST['inventory_id'] ?? 0);
-        if (PluginDepartmentassetsInventory::createSnapshot($inventoryId)) {
-            Html::redirect($CFG_GLPI['root_doc'] . '/plugins/departmentassets/front/inventories.php');
-        }
-        $message = 'Không thể chốt snapshot. Kiểm tra đợt còn ở trạng thái Nháp, Entity đang chọn và quyền đọc các tài sản trong phạm vi kiểm kê.';
-        $messageType = 'danger';
-    }
-
 }
 
 Html::header('Quản lý kiểm kê', $_SERVER['PHP_SELF'], 'tools', 'departmentassets_inventory');
@@ -179,9 +170,7 @@ foreach ($iterator as $row) {
     echo "<td>" . plugin_departmentassets_inventory_escape($labels[$row['status']] ?? $row['status']) . "</td>";
     echo "<td>" . plugin_departmentassets_inventory_escape($row['snapshot_at'] ?: '—') . "</td><td class='text-nowrap'>";
     if ($canManage && $row['status'] === 'draft') {
-        echo "<form method='post' class='d-inline'>" . Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]);
-        echo Html::hidden('inventory_id', ['value' => (int) $row['id']]);
-        echo "<button class='btn btn-sm btn-primary' name='create_snapshot' value='1' onclick=\"return confirm('Chốt snapshot theo phạm vi Entity đang chọn?');\">Chốt danh sách</button></form> ";
+        echo "<a class='btn btn-sm btn-primary' href='review.php?id=" . (int) $row['id'] . "'>Rà soát phạm vi</a> ";
     }
     echo "</td></tr>";
 }
