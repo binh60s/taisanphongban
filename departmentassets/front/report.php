@@ -271,22 +271,22 @@ echo "</div>";
 
 echo <<<'HTML'
 <style>
+.departmentassets-bm07-table {
+    max-height: 500px;
+    overflow-x: auto;
+    overflow-y: auto;
+}
+.departmentassets-bm07-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--bs-table-bg, #fff);
+}
 @media print {
     #header, .navbar, .page-header, .btn, a.btn { display: none !important; }
     body { background: #fff !important; }
     .container-fluid { width: 100% !important; max-width: none !important; }
     .card { border: 1px solid #bbb !important; break-inside: avoid; }
-    .departmentassets-bm07-table {
-        max-height: 500px;
-        overflow-x: auto;
-        overflow-y: auto;
-    }
-    .departmentassets-bm07-table thead th {
-        position: sticky;
-        top: 0;
-        z-index: 2;
-        background: var(--bs-table-bg, #fff);
-    }
     .table-responsive { overflow: visible !important; }
     .departmentassets-bm07-table {
         max-height: none !important;
