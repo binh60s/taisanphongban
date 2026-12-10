@@ -10,6 +10,14 @@ function plugin_departmentassets_report_escape($value)
     return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+
+function plugin_departmentassets_report_entity_label($value)
+{
+    $value = html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $parts = preg_split('/\\s*>\\s*/u', $value);
+    $label = trim((string) end($parts));
+    return $label !== '' ? $label : '—';
+}
 function plugin_departmentassets_report_user($id)
 {
     return (int) $id > 0 ? getUserName((int) $id) : '—';
@@ -201,7 +209,7 @@ echo "</div></div></div>";
 
 echo "<div class='card mb-3'><div class='card-header'><strong>BM-08 · Báo cáo tổng hợp kết quả kiểm kê</strong></div><div class='table-responsive'><table class='table table-striped mb-0'><thead><tr><th>Phòng ban / Sheet</th><th class='text-end'>Tài sản</th><th class='text-end'>Có</th><th class='text-end'>Không</th><th>Trạng thái</th><th>Người lưu</th><th>Thời điểm lưu</th><th>Người xác nhận</th><th>Thời điểm xác nhận</th></tr></thead><tbody>";
 foreach ($sheets as $sheet) {
-    echo "<tr><td>" . plugin_departmentassets_report_escape($sheet['name']) . "</td>";
+    echo "<tr><td>" . plugin_departmentassets_report_escape(plugin_departmentassets_report_entity_label($sheet['name'])) . "</td>";
     echo "<td class='text-end'>" . (int) $sheet['assets'] . "</td><td class='text-end'>" . (int) $sheet['present'] . "</td><td class='text-end'>" . (int) $sheet['absent'] . "</td>";
     echo "<td>" . ($sheet['status'] === 'confirmed' ? 'Đã xác nhận' : 'Chờ xác nhận') . "</td>";
     echo "<td>" . plugin_departmentassets_report_escape(plugin_departmentassets_report_user($sheet['checked_by'])) . "</td>";
@@ -211,17 +219,17 @@ foreach ($sheets as $sheet) {
 }
 echo "</tbody></table></div></div>";
 
-echo "<div class='card'><div class='card-header'><strong>BM-07 · Biên bản kiểm kê chi tiết theo phòng ban</strong><span class='text-muted ms-2'>" . $totalAssets . " tài sản</span></div><div class='table-responsive'><table class='table table-striped table-hover mb-0' style='min-width:1450px;'><thead><tr><th>Sheet</th><th>Loại</th><th>Tên tài sản</th><th>Serial</th><th>Mã tài sản (ezBook)</th><th>Entity</th><th>Vị trí</th><th>Người sử dụng</th><th>Kết quả</th><th>Ghi chú</th></tr></thead><tbody>";
+echo "<div class='card'><div class='card-header'><strong>BM-07 · Biên bản kiểm kê chi tiết theo phòng ban</strong><span class='text-muted ms-2'>" . $totalAssets . " tài sản</span></div><div class='table-responsive departmentassets-bm07-table'><table class='table table-striped table-hover mb-0' style='min-width:1450px;'><thead><tr><th>Sheet</th><th>Loại</th><th>Tên tài sản</th><th>Serial</th><th>Mã tài sản (ezBook)</th><th>Entity</th><th>Vị trí</th><th>Người sử dụng</th><th>Kết quả</th><th>Ghi chú</th></tr></thead><tbody>";
 foreach ($assets as $asset) {
     $sheet = $sheets[(int) $asset['sheets_id']];
     $location = (int) $asset['locations_id'] > 0 ? Dropdown::getDropdownName('glpi_locations', (int) $asset['locations_id']) : '—';
     $assetEntity = Dropdown::getDropdownName('glpi_entities', (int) $asset['asset_entities_id']);
-    echo "<tr><td>" . plugin_departmentassets_report_escape($sheet['name']) . "</td>";
+    echo "<tr><td>" . plugin_departmentassets_report_escape(plugin_departmentassets_report_entity_label($sheet['name'])) . "</td>";
     echo "<td>" . plugin_departmentassets_report_escape($asset['itemtype']) . "</td>";
     echo "<td>" . plugin_departmentassets_report_escape($asset['snapshot_name']) . "</td>";
     echo "<td>" . plugin_departmentassets_report_escape($asset['snapshot_serial'] ?: '—') . "</td>";
     echo "<td>" . plugin_departmentassets_report_escape($asset['snapshot_otherserial'] ?: '—') . "</td>";
-    echo "<td>" . plugin_departmentassets_report_escape($assetEntity) . "</td>";
+    echo "<td>" . plugin_departmentassets_report_escape(plugin_departmentassets_report_entity_label($assetEntity)) . "</td>";
     echo "<td>" . plugin_departmentassets_report_escape($location) . "</td>";
     echo "<td>" . plugin_departmentassets_report_escape(plugin_departmentassets_report_user($asset['users_id'])) . "</td>";
     echo "<td>" . ((int) $asset['is_present'] === 1 ? 'Có' : 'Không') . "</td>";
@@ -242,7 +250,7 @@ if (!$discoveries) {
         $locationName = (int) $discovery['locations_id'] > 0
             ? Dropdown::getDropdownName('glpi_locations', (int) $discovery['locations_id'])
             : '—';
-        echo "<tr><td>" . plugin_departmentassets_report_escape($sheetName) . "</td>";
+        echo "<tr><td>" . plugin_departmentassets_report_escape(plugin_departmentassets_report_entity_label($sheetName)) . "</td>";
         echo "<td>" . plugin_departmentassets_report_escape($discovery['name']) . "</td>";
         echo "<td>" . nl2br(plugin_departmentassets_report_escape($discovery['description'] ?: '—')) . "</td>";
         echo "<td>" . plugin_departmentassets_report_escape($discovery['serial'] ?: '—') . "</td>";
@@ -268,10 +276,26 @@ echo <<<'HTML'
     body { background: #fff !important; }
     .container-fluid { width: 100% !important; max-width: none !important; }
     .card { border: 1px solid #bbb !important; break-inside: avoid; }
+    .departmentassets-bm07-table {
+        max-height: 500px;
+        overflow-x: auto;
+        overflow-y: auto;
+    }
+    .departmentassets-bm07-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: var(--bs-table-bg, #fff);
+    }
     .table-responsive { overflow: visible !important; }
+    .departmentassets-bm07-table {
+        max-height: none !important;
+        overflow: visible !important;
+    }
     table { font-size: 9pt !important; }
 }
 </style>
 HTML;
 
+echo "<div class='departmentassets-page-bottom-spacing' aria-hidden='true'><br><br><br><br></div>";
 Html::footer();
