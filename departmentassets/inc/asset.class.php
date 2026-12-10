@@ -294,7 +294,7 @@ class PluginDepartmentassetsAsset
     /**
      * Lấy toàn bộ tài sản Core và Generic Objects.
      */
-    public static function getAssets($requireAllReadable = false)
+    public static function getAssets($requireAllReadable = false, &$deniedCountOut = null)
     {
         $itemtypes = array_unique(array_merge(
             self::getCoreItemtypes(),
@@ -311,6 +311,8 @@ class PluginDepartmentassetsAsset
                 $assets[] = $row;
             }
         }
+
+        $deniedCountOut = $deniedCount;
 
         if ($requireAllReadable && $deniedCount > 0) {
             throw new RuntimeException(
