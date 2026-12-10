@@ -212,14 +212,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sheet_save'])) {
                     }
                 }
 
-                if (!$DB->update('glpi_plugin_departmentassets_inventory_sheets', [
+                $sheetUpdated = $DB->update('glpi_plugin_departmentassets_inventory_sheets', [
                     'checked_by' => $userId,
                     'checked_at' => $now,
-                ], ['id' => $sheetId])) {
+                ], ['id' => $sheetId, 'status' => 'open']);
+                if (!$sheetUpdated || (int) $DB->affectedRows() !== 1) {
                     throw new RuntimeException(
                         'Lỗi cập nhật thông tin lưu Sheet: '
                         . $DB->errno() . ' ' . $DB->error()
                     );
+                }
+
+                if (!PluginDepartmentassetsInventory::log(
+                    $inventoryId,
+                    'sheet_saved',
+                    'Lưu toàn bộ kết quả Sheet: ' . count($assets) . ' tài sản.',
+                    $sheetId
+                )) {
+                    throw new RuntimeException('Không ghi được nhật ký lưu Sheet.');
                 }
 
                 $DB->commit();
