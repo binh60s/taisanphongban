@@ -28,7 +28,7 @@ function plugin_departmentassets_install()
 function plugin_departmentassets_update()
 {
     require_once __DIR__ . '/inc/inventory.class.php';
-    return PluginDepartmentassetsInventory::installSchema();
+    return PluginDepartmentassetsInventory::installScopeSchema();
 }
 
 /**
