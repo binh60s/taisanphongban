@@ -13,7 +13,7 @@ function plugin_departmentassets_sheet_escape($value)
 
 $sheetId = (int) ($_GET['id'] ?? $_POST['sheet_id'] ?? 0);
 $sheet = $sheetId > 0 ? $DB->request([
-    'SELECT' => ['id', 'inventories_id', 'entities_id', 'name', 'status', 'assigned_to', 'checked_by', 'checked_at', 'confirmed_by', 'confirmed_at'],
+    'SELECT' => ['id', 'inventories_id', 'entities_id', 'name', 'status', 'checked_by', 'checked_at', 'confirmed_by', 'confirmed_at'],
     'FROM' => 'glpi_plugin_departmentassets_inventory_sheets',
     'WHERE' => ['id' => $sheetId],
     'LIMIT' => 1,
@@ -58,18 +58,15 @@ foreach ($DB->request([
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sheet_confirm'])) {
     $currentSheet = $DB->request([
-        'SELECT' => ['id', 'status', 'assigned_to', 'checked_at'],
+        'SELECT' => ['id', 'status', 'checked_at'],
         'FROM' => 'glpi_plugin_departmentassets_inventory_sheets',
         'WHERE' => ['id' => $sheetId, 'inventories_id' => $inventoryId],
         'LIMIT' => 1,
     ])->current();
     $userId = (int) Session::getLoginUserID();
-    $isAssignedApprover = $currentSheet && (int) $currentSheet['assigned_to'] === $userId;
-    $isInventoryManager = Session::haveRight('config', UPDATE);
-
     if (!$currentSheet || $currentSheet['status'] !== 'open' || $inventory['status'] !== 'open'
-        || empty($currentSheet['checked_at']) || (!$isAssignedApprover && !$isInventoryManager)) {
-        $message = 'Không đủ điều kiện xác nhận. Sheet phải được lưu, đang mở và bạn phải là người được phân công hoặc quản lý kiểm kê.';
+        || empty($currentSheet['checked_at']) || !Session::haveAccessToEntity((int) $sheet['entities_id'])) {
+        $message = 'Không đủ điều kiện xác nhận. Sheet phải được lưu, đang mở và tài khoản phải có quyền truy cập Entity của phòng ban.';
         $messageType = 'danger';
     } else {
         $now = date('Y-m-d H:i:s');
@@ -283,8 +280,6 @@ if ($assets) {
 $checkedBy = (int) ($sheet['checked_by'] ?? 0);
 $checkedByName = $checkedBy > 0 ? getUserName($checkedBy) : '—';
 $checkedAt = $sheet['checked_at'] ?? '—';
-$assignedTo = (int) ($sheet['assigned_to'] ?? 0);
-$assignedToName = $assignedTo > 0 ? getUserName($assignedTo) : 'Chưa phân công';
 $confirmedBy = (int) ($sheet['confirmed_by'] ?? 0);
 $confirmedByName = $confirmedBy > 0 ? getUserName($confirmedBy) : '—';
 $confirmedAt = $sheet['confirmed_at'] ?? '—';
@@ -293,7 +288,7 @@ $baseUrl = $CFG_GLPI['root_doc'] . '/plugins/departmentassets/front/';
 $entityName = Dropdown::getDropdownName('glpi_entities', (int) $sheet['entities_id']);
 $isEditable = $inventory['status'] === 'open' && $sheet['status'] === 'open';
 $canConfirm = $isEditable && !empty($sheet['checked_at'])
-    && ($assignedTo === (int) Session::getLoginUserID() || Session::haveRight('config', UPDATE));
+    && Session::haveAccessToEntity((int) $sheet['entities_id']);
 
 Html::header('Danh sách tài sản kiểm kê', $_SERVER['PHP_SELF'], 'tools', 'departmentassets_inventory');
 
@@ -313,7 +308,6 @@ echo "<div style='flex:1 1 220px;min-width:220px;overflow-wrap:anywhere;'><div c
 echo "<div style='flex:1 1 220px;min-width:220px;overflow-wrap:anywhere;'><div class='text-muted'>Snapshot</div><strong>" . plugin_departmentassets_sheet_escape($inventory['snapshot_at'] ?: '—') . "</strong></div>";
 echo "<div style='flex:1 1 220px;min-width:220px;overflow-wrap:anywhere;'><div class='text-muted'>Người lưu Sheet gần nhất</div><strong>" . plugin_departmentassets_sheet_escape($checkedByName) . "</strong></div>";
 echo "<div style='flex:1 1 220px;min-width:220px;overflow-wrap:anywhere;'><div class='text-muted'>Thời điểm lưu gần nhất</div><strong>" . plugin_departmentassets_sheet_escape($checkedAt ?: '—') . "</strong></div>";
-echo "<div style='flex:1 1 220px;min-width:220px;overflow-wrap:anywhere;'><div class='text-muted'>Người được phân công xác nhận</div><strong>" . plugin_departmentassets_sheet_escape($assignedToName) . "</strong></div>";
 echo "<div style='flex:1 1 220px;min-width:220px;overflow-wrap:anywhere;'><div class='text-muted'>Người xác nhận</div><strong>" . plugin_departmentassets_sheet_escape($confirmedByName) . "</strong></div>";
 echo "<div style='flex:1 1 220px;min-width:220px;overflow-wrap:anywhere;'><div class='text-muted'>Thời điểm xác nhận</div><strong>" . plugin_departmentassets_sheet_escape($confirmedAt ?: '—') . "</strong></div>";
 echo "<div style='flex:1 1 220px;min-width:220px;overflow-wrap:anywhere;'><div class='text-muted'>Trạng thái</div><strong>" . plugin_departmentassets_sheet_escape($sheet['status'] === 'confirmed' ? 'Đã xác nhận' : ($isEditable ? 'Đang kiểm kê – được phép cập nhật' : 'Đã khóa – chỉ xem')) . "</strong></div>";
@@ -347,11 +341,11 @@ echo "<style>
     min-width: 240px;
 }
 </style>";
-echo "<div class='table-responsive'><table class='table table-hover table-striped mb-0 departmentassets-sheet-table' style='width:100%;min-width:1690px;table-layout:fixed;'>";
+echo "<div class='table-responsive'><table class='table table-hover table-striped mb-0 departmentassets-sheet-table' style='width:100%;min-width:1620px;table-layout:fixed;'>";
 echo "<colgroup>";
 echo "<col style='width:45px;'><col style='width:110px;'><col style='width:160px;'><col style='width:280px;'>";
 echo "<col style='width:160px;'><col style='width:160px;'><col style='width:170px;'><col style='width:180px;'>";
-echo "<col style='width:140px;'><col style='width:285px;'>";
+echo "<col style='width:70px;'><col style='width:285px;'>";
 echo "</colgroup>";
 
 echo "<thead><tr>";
@@ -363,7 +357,7 @@ echo "<th data-sort-index='4' tabindex='0' role='button' style='cursor:pointer;w
 echo "<th data-sort-index='5' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Other serial <span class='sheet-sort-indicator'>↕</span></th>";
 echo "<th data-sort-index='6' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Entity tài sản <span class='sheet-sort-indicator'>↕</span></th>";
 echo "<th data-sort-index='7' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Người sử dụng <span class='sheet-sort-indicator'>↕</span></th>";
-echo "<th data-sort-index='8' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;'>Kết quả kiểm kê <span class='sheet-sort-indicator'>↕</span></th>";
+echo "<th data-sort-index='8' tabindex='0' role='button' style='cursor:pointer;white-space:nowrap;width:70px;'>Kết quả kiểm kê <span class='sheet-sort-indicator'>↕</span></th>";
 echo "<th style='min-width:260px;'>Ghi chú</th>";
 echo "</tr></thead><tbody>";
 
