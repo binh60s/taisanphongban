@@ -60,3 +60,15 @@ Bổ sung module kiểm kê cho plugin GLPI 10.0.x. Không thay thế danh sách
 - Người có quyền `config UPDATE` và quyền truy cập Entity của đợt (Trưởng ban kiểm kê) có thể mở khóa Sheet đã xác nhận khi đợt còn mở.
 - Mở khóa chuyển Sheet về trạng thái `open`, xóa thông tin xác nhận hiện hành để phòng ban xác nhận lại; không xóa kết quả kiểm kê, ghi chú hoặc lịch sử phê duyệt.
 - Hệ thống ghi nhật ký người thực hiện và thời điểm khóa/mở; không yêu cầu nhập lý do.
+
+
+## Quy trình sau kiểm kê (1.0.17)
+
+- Chỉ mở khu vực xử lý sau kiểm kê khi đợt có trạng thái `closed`; snapshot và kết quả kiểm kê gốc tiếp tục được giữ nguyên.
+- Trang **Xử lý sau kiểm kê** đối chiếu danh sách snapshot với kết quả Có/Không, hiển thị tài sản không tìm thấy và ghi nhận tài sản phát hiện ngoài snapshot.
+- Tài sản phát hiện thêm được lưu riêng trong `inventory_discoveries`; không tự tạo bản ghi trong GLPI. Việc bổ sung vào danh mục tài sản GLPI vẫn là quyết định và thao tác riêng của người có thẩm quyền.
+- Công việc xử lý được lưu trong `inventory_actions`, gắn với Sheet và tài sản snapshot, có nội dung xử lý, người nhận, hạn xử lý và trạng thái Chưa thực hiện / Đang thực hiện / Hoàn tất.
+- Chỉ tài khoản có quyền quản lý đợt (GLPI `config UPDATE` và quyền truy cập Entity quản lý đợt) mới được tạo tài sản phát hiện thêm hoặc giao/cập nhật công việc. Danh sách hiển thị và truy vấn vẫn giới hạn theo Entity của Sheet mà người dùng được phép truy cập.
+- Các thao tác được ghi vào nhật ký kiểm kê. Không thay đổi quyền Profile GLPI và không sửa quyền Documents.
+- Trang xử lý có thể in danh sách công việc BM-09. Báo cáo kiểm kê hiện có tiếp tục là nguồn tổng hợp snapshot/kết quả. Mẫu biên bản BM-07 và báo cáo tổng hợp BM-08 theo biểu mẫu hoàn chỉnh sẽ được phát triển ở các bước tiếp theo; không coi trang báo cáo hiện tại là biểu mẫu pháp lý đã hoàn tất.
+- Không cần migration schema cho phiên bản này vì các bảng `inventory_discoveries`, `inventory_actions` và `inventory_logs` đã có từ các phiên bản trước.
