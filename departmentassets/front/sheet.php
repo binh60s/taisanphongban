@@ -2,6 +2,7 @@
 include('../../../inc/includes.php');
 Session::checkCentralAccess();
 require_once __DIR__ . '/../inc/inventory.class.php';
+require_once __DIR__ . '/../inc/permission.class.php';
 
 global $DB, $CFG_GLPI;
 
@@ -64,10 +65,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sheet_confirm'])) {
         'LIMIT' => 1,
     ])->current();
     $userId = (int) Session::getLoginUserID();
-    $isDepartmentHeadProfile = (int) ($_SESSION['glpiactiveprofile']['id'] ?? 0) === 9;
-    if (!$currentSheet || $currentSheet['status'] !== 'open' || $inventory['status'] !== 'open'
-        || empty($currentSheet['checked_at']) || !$isDepartmentHeadProfile
-        || !Session::haveAccessToEntity((int) $sheet['entities_id'])) {
+    $currentInventory = $DB->request([
+        'SELECT' => ['id', 'status'],
+        'FROM' => 'glpi_plugin_departmentassets_inventories',
+        'WHERE' => ['id' => $inventoryId],
+        'LIMIT' => 1,
+    ])->current();
+    if (!$currentSheet || $currentSheet['status'] !== 'open'
+        || !$currentInventory || $currentInventory['status'] !== 'open'
+        || empty($currentSheet['checked_at'])
+        || !PluginDepartmentassetsPermission::canConfirmSheet((int) $sheet['entities_id'])) {
         $message = 'Không đủ điều kiện xác nhận. Sheet phải được lưu, đang mở và tài khoản phải có quyền truy cập Entity của phòng ban.';
         $messageType = 'danger';
     } else {
@@ -89,7 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sheet_confirm'])) {
                 'sheets_id' => $sheetId,
                 'approval_type' => 'sheet',
                 'decision' => 'approved',
-                'note' => 'Trưởng phòng xác nhận hoàn tất Sheet.',
+                'note' => 'Người có thẩm quyền xác nhận hoàn tất Sheet.',
                 'users_id' => $userId,
                 'date_creation' => $now,
             ])) {
@@ -259,7 +266,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sheet_save'])) {
 }
 
 if (isset($_GET['confirmed']) && $_GET['confirmed'] === '1') {
-    $message = 'Trưởng phòng (Profile Head-Manager) đã xác nhận hoàn tất Sheet. Sheet đã được khóa chỉnh sửa.';
+    $message = 'Sheet đã được xác nhận hoàn tất và khóa chỉnh sửa.';
     $messageType = 'success';
 }
 
@@ -290,8 +297,7 @@ $baseUrl = $CFG_GLPI['root_doc'] . '/plugins/departmentassets/front/';
 $entityName = Dropdown::getDropdownName('glpi_entities', (int) $sheet['entities_id']);
 $isEditable = $inventory['status'] === 'open' && $sheet['status'] === 'open';
 $canConfirm = $isEditable && !empty($sheet['checked_at'])
-    && (int) ($_SESSION['glpiactiveprofile']['id'] ?? 0) === 9
-    && Session::haveAccessToEntity((int) $sheet['entities_id']);
+    && PluginDepartmentassetsPermission::canConfirmSheet((int) $sheet['entities_id']);
 
 Html::header('Danh sách tài sản kiểm kê', $_SERVER['PHP_SELF'], 'tools', 'departmentassets_inventory');
 
@@ -504,7 +510,7 @@ HTML;
 
 if ($canConfirm) {
     echo "<div class='card mt-3'><div class='card-body d-flex align-items-center justify-content-between flex-wrap gap-2'>";
-    echo "<div><strong>Trưởng phòng xác nhận</strong><div class='text-muted'>Profile Head-Manager có quyền trên Entity phòng ban xác nhận Sheet hoàn tất để Trưởng ban kiểm kê chốt đợt.</div></div>";
+    echo "<div><strong>Xác nhận Sheet</strong><div class='text-muted'>Trưởng phòng, Trưởng ban kiểm kê hoặc Super-Admin có quyền trên Entity phòng ban có thể xác nhận Sheet đã hoàn tất.</div></div>";
     echo "<form method='post' onsubmit=\"return confirm('Xác nhận Sheet đã hoàn tất? Sau khi xác nhận sẽ không thể sửa kết quả.');\">";
     echo Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]);
     echo Html::hidden('sheet_id', ['value' => $sheetId]);
