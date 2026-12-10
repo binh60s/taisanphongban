@@ -72,3 +72,23 @@ Bổ sung module kiểm kê cho plugin GLPI 10.0.x. Không thay thế danh sách
 - Các thao tác được ghi vào nhật ký kiểm kê. Không thay đổi quyền Profile GLPI và không sửa quyền Documents.
 - Trang xử lý có thể in danh sách công việc BM-09. Báo cáo kiểm kê có phần BM-08 (tổng hợp theo phòng ban) và BM-07 (chi tiết tài sản theo Sheet, kèm phụ lục tài sản phát hiện ngoài snapshot); hỗ trợ in và CSV. Đây là biểu mẫu vận hành nội bộ ở phiên bản đầu, cần được đối chiếu với mẫu nội bộ đã phê duyệt trước khi dùng làm hồ sơ chính thức.
 - Không cần migration schema cho phiên bản này vì các bảng `inventory_discoveries`, `inventory_actions` và `inventory_logs` đã có từ các phiên bản trước.
+
+
+## Quy trình rà soát Draft và Snapshot bất biến (1.0.18)
+
+1. Tạo đợt kiểm kê ở trạng thái **Nháp**. Chưa tạo Sheet và chưa ghi Snapshot.
+2. Mở **Rà soát phạm vi** để xem tổng tài sản theo Entity, bao gồm Entity không có tài sản, số lượng dự kiến đưa vào và số lượng bị loại trừ.
+3. Kiểm tra tài sản không đọc được do quyền GLPI. Nếu có, Snapshot bị chặn cho đến khi quyền được điều chỉnh.
+4. Kiểm tra các liên kết máy tính – thiết bị ngoại vi. Nếu hai tài sản có Entity khác nhau, hệ thống cảnh báo và không tự chuyển thiết bị ngoại vi sang Entity của máy tính. Sửa Entity gốc trong GLPI hoặc loại trừ một phía với lý do.
+5. Có thể loại trừ từng tài sản hoặc toàn bộ Sheet/Entity, bắt buộc ghi lý do; có thể khôi phục trong khi đợt vẫn là Nháp. Các thao tác chỉ thay đổi phạm vi Draft và nhật ký plugin, không sửa hoặc xóa tài sản GLPI.
+6. Khi phạm vi hợp lệ, người quản lý xác nhận và tạo Snapshot. Sheet chỉ được tạo cho Entity có tài sản thực sự được đưa vào; mỗi tài sản nằm ở Sheet theo Entity gốc của chính nó.
+7. Sau Snapshot, danh sách tài sản, Entity và quan hệ thuộc Snapshot là bất biến. Không hỗ trợ thêm, xóa hoặc chuyển tài sản trong Snapshot.
+8. Đợt chỉ được xóa khi chưa hoàn thành và chưa chốt. Nếu tất cả Sheet đã xác nhận hoặc đợt đã chốt, thao tác xóa bị từ chối. Khi đủ điều kiện, hệ thống xóa trong một transaction các bản ghi kiểm kê, Snapshot và dữ liệu phụ thuộc; không xóa tài sản GLPI gốc hoặc Documents GLPI được liên kết.
+9. Khi đợt đã hoàn thành/chốt, hồ sơ được giữ lại để tra cứu.
+
+## Cập nhật lên 1.0.18
+
+- Cập nhật plugin theo cơ chế Update của GLPI. Hàm update chỉ tạo bổ sung hai bảng loại trừ Draft (inventory_exclusions, inventory_sheet_exclusions) bằng CREATE TABLE IF NOT EXISTS; không xóa bảng hoặc dữ liệu kiểm kê hiện có.
+- Không Uninstall/Install lại plugin để cập nhật phiên bản này.
+- Trước khi cập nhật vẫn cần sao lưu database và thư mục plugin theo quy trình vận hành. Chỉ thực hiện sau khi mã nguồn đã được kiểm thử trên môi trường phù hợp.
+- Xóa dữ liệu kiểm thử chỉ là bước quản trị riêng sau khi triển khai và xác minh; không nằm trong migration 1.0.18.
