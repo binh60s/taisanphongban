@@ -347,6 +347,9 @@ $actionLabels = [
     'sheet_saved' => 'Lưu kết quả Sheet',
     'sheet_confirmed' => 'Xác nhận Sheet',
     'inventory_closed' => 'Chốt đợt',
+    'post_action_created' => 'Tạo công việc xử lý sau kiểm kê',
+    'post_action_status' => 'Cập nhật công việc xử lý sau kiểm kê',
+    'post_discovery_created' => 'Ghi nhận tài sản phát hiện thêm',
 ];
 $logs = $DB->request([
     'SELECT' => ['id', 'sheets_id', 'users_id', 'action', 'details', 'date_creation'],
