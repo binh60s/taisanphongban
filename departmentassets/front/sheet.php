@@ -91,6 +91,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sheet_confirm'])) {
         try {
             $DB->beginTransaction();
             $transactionStarted = true;
+            $inventoryClaim = $DB->update(
+                'glpi_plugin_departmentassets_inventories',
+                ['status' => 'sheet_confirming'],
+                ['id' => $inventoryId, 'status' => 'open']
+            );
+            if (!$inventoryClaim || (int) $DB->affectedRows() !== 1) {
+                throw new RuntimeException('Đợt đã bị khóa hoặc đang có thao tác khác; không thể xác nhận Sheet.');
+            }
             $updated = $DB->update('glpi_plugin_departmentassets_inventory_sheets', [
                 'status' => 'confirmed',
                 'confirmed_by' => $userId,
@@ -113,6 +121,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sheet_confirm'])) {
             if (!PluginDepartmentassetsInventory::log($inventoryId, 'sheet_confirmed',
                 'Xác nhận hoàn tất Sheet: ' . $sheet['name'], $sheetId)) {
                 throw new RuntimeException('Không ghi được nhật ký xác nhận Sheet.');
+            }
+            $inventoryReleased = $DB->update(
+                'glpi_plugin_departmentassets_inventories',
+                ['status' => 'open'],
+                ['id' => $inventoryId, 'status' => 'sheet_confirming']
+            );
+            if (!$inventoryReleased || (int) $DB->affectedRows() !== 1) {
+                throw new RuntimeException('Không thể giải phóng khóa cập nhật đợt kiểm kê.');
             }
             $DB->commit();
             $transactionStarted = false;
@@ -194,6 +210,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sheet_save'])) {
                 $DB->beginTransaction();
                 $transactionStarted = true;
 
+                // Serialize Sheet writes against inventory deletion and closing.
+                $inventoryClaim = $DB->update(
+                    'glpi_plugin_departmentassets_inventories',
+                    ['status' => 'sheet_saving'],
+                    ['id' => $inventoryId, 'status' => 'open']
+                );
+                if (!$inventoryClaim || (int) $DB->affectedRows() !== 1) {
+                    throw new RuntimeException('Đợt đã bị khóa hoặc đang có thao tác khác; không thể lưu Sheet.');
+                }
+
                 // Claim/lock the still-open Sheet before writing any result rows.
                 $sheetUpdated = $DB->update('glpi_plugin_departmentassets_inventory_sheets', [
                     'checked_by' => $userId,
@@ -247,6 +273,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sheet_save'])) {
                     $sheetId
                 )) {
                     throw new RuntimeException('Không ghi được nhật ký lưu Sheet.');
+                }
+                $inventoryReleased = $DB->update(
+                    'glpi_plugin_departmentassets_inventories',
+                    ['status' => 'open'],
+                    ['id' => $inventoryId, 'status' => 'sheet_saving']
+                );
+                if (!$inventoryReleased || (int) $DB->affectedRows() !== 1) {
+                    throw new RuntimeException('Không thể giải phóng khóa cập nhật đợt kiểm kê.');
                 }
 
                 $DB->commit();
