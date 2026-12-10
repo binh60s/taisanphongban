@@ -740,11 +740,23 @@ class PluginDepartmentassetsInventory
             return false;
         }
         if ($type === 'asset' && $itemId > 0 && preg_match('/^[A-Za-z][A-Za-z0-9_]*$/', (string) $itemtype)) {
+            require_once __DIR__ . '/asset.class.php';
+            $deniedCount = 0;
+            $inScope = false;
+            foreach (PluginDepartmentassetsAsset::getAssets(false, $deniedCount) as $candidate) {
+                if ($candidate['itemtype'] === $itemtype && (int) $candidate['id'] === $itemId) {
+                    $inScope = true;
+                    break;
+                }
+            }
+            if (!$inScope) {
+                return false;
+            }
             $table = 'glpi_plugin_departmentassets_inventory_exclusions';
             $where = ['inventories_id' => $inventoryId, 'itemtype' => $itemtype, 'items_id' => $itemId];
             $values = $where;
             $description = 'Tài sản ' . $itemtype . ' #' . $itemId;
-        } elseif ($type === 'sheet' && $entityId >= 0) {
+        } elseif ($type === 'sheet' && $entityId >= 0 && Session::haveAccessToEntity($entityId)) {
             $table = 'glpi_plugin_departmentassets_inventory_sheet_exclusions';
             $where = ['inventories_id' => $inventoryId, 'entities_id' => $entityId];
             $values = $where;
