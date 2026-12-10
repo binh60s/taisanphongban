@@ -171,11 +171,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sheet_save'])) {
             $messageType = 'danger';
         } else {
             $now = date('Y-m-d H:i:s');
+            if (!empty($sheet['checked_at']) && $sheet['checked_at'] >= $now) {
+                $now = date('Y-m-d H:i:s', strtotime($sheet['checked_at']) + 1);
+            }
             $userId = (int) Session::getLoginUserID();
             $transactionStarted = false;
             try {
                 $DB->beginTransaction();
                 $transactionStarted = true;
+
+                // Claim/lock the still-open Sheet before writing any result rows.
+                $sheetUpdated = $DB->update('glpi_plugin_departmentassets_inventory_sheets', [
+                    'checked_by' => $userId,
+                    'checked_at' => $now,
+                ], ['id' => $sheetId, 'status' => 'open']);
+                if (!$sheetUpdated || (int) $DB->affectedRows() !== 1) {
+                    throw new RuntimeException(
+                        'Sheet đã được xác nhận hoặc không còn mở; không thể lưu thay đổi.'
+                    );
+                }
 
                 foreach ($assets as $assetId => $assetRow) {
                     $resultValues = [
@@ -210,17 +224,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['sheet_save'])) {
                             . $DB->errno() . ' ' . $DB->error()
                         );
                     }
-                }
-
-                $sheetUpdated = $DB->update('glpi_plugin_departmentassets_inventory_sheets', [
-                    'checked_by' => $userId,
-                    'checked_at' => $now,
-                ], ['id' => $sheetId, 'status' => 'open']);
-                if (!$sheetUpdated || (int) $DB->affectedRows() !== 1) {
-                    throw new RuntimeException(
-                        'Lỗi cập nhật thông tin lưu Sheet: '
-                        . $DB->errno() . ' ' . $DB->error()
-                    );
                 }
 
                 if (!PluginDepartmentassetsInventory::log(
