@@ -15,6 +15,18 @@ $canManage = Session::haveRight('config', UPDATE)
     && $activeEntity >= 0
     && Session::haveAccessToEntity($activeEntity);
 $message = '';
+if (isset($_GET['created']) && (int) $_GET['created'] > 0) {
+    $createdId = (int) $_GET['created'];
+    $createdRow = $DB->request([
+        'SELECT' => ['id', 'name', 'code'],
+        'FROM' => 'glpi_plugin_departmentassets_inventories',
+        'WHERE' => ['id' => $createdId],
+        'LIMIT' => 1,
+    ])->current();
+    if ($createdRow && Session::haveAccessToEntity((int) ($_SESSION['glpiactive_entity'] ?? -1))) {
+        $message = 'Đã tạo đợt kiểm kê ' . $createdRow['code'] . ' – ' . $createdRow['name'] . '. Đợt mới được hiển thị trong danh sách bên dưới.';
+    }
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!$canManage) {
@@ -26,32 +38,74 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $code = strtoupper(trim((string) ($_POST['code'] ?? '')));
         $start = trim((string) ($_POST['planned_start'] ?? ''));
         $end = trim((string) ($_POST['planned_end'] ?? ''));
+        $activeEntity = (int) ($_SESSION['glpiactive_entity'] ?? -1);
+
+        $validStart = $start === '' || (
+            DateTime::createFromFormat('!Y-m-d', $start)
+            && DateTime::createFromFormat('!Y-m-d', $start)->format('Y-m-d') === $start
+        );
+        $validEnd = $end === '' || (
+            DateTime::createFromFormat('!Y-m-d', $end)
+            && DateTime::createFromFormat('!Y-m-d', $end)->format('Y-m-d') === $end
+        );
+
         if ($name === '' || !preg_match('/^[A-Z0-9_-]{3,64}$/', $code)) {
             $message = 'Tên đợt và mã đợt là bắt buộc. Mã chỉ gồm A-Z, 0-9, dấu gạch ngang hoặc gạch dưới.';
+        } elseif ($activeEntity < 0 || !Session::haveAccessToEntity($activeEntity)) {
+            $message = 'Entity đang chọn không hợp lệ hoặc tài khoản không có quyền truy cập.';
+        } elseif (!$validStart || !$validEnd || ($start !== '' && $end !== '' && $end < $start)) {
+            $message = 'Ngày bắt đầu hoặc ngày kết thúc không hợp lệ. Ngày kết thúc phải từ ngày bắt đầu trở đi.';
         } else {
-            $now = date('Y-m-d H:i:s');
-            $inventoryInsert = $DB->insert('glpi_plugin_departmentassets_inventories', [
-                'name' => $name,
-                'code' => $code,
-                'entities_id' => (int) ($_SESSION['glpiactive_entity'] ?? 0),
-                'status' => 'draft',
-                'planned_start' => $start !== '' ? $start : null,
-                'planned_end' => $end !== '' ? $end : null,
-                'created_by' => (int) Session::getLoginUserID(),
-                'date_creation' => $now,
-                'date_mod' => $now,
-            ]);
+            $transactionStarted = false;
+            try {
+                $DB->beginTransaction();
+                $transactionStarted = true;
+                $now = date('Y-m-d H:i:s');
+                $inventoryInsert = $DB->insert('glpi_plugin_departmentassets_inventories', [
+                    'name' => $name,
+                    'code' => $code,
+                    'entities_id' => $activeEntity,
+                    'status' => 'draft',
+                    'planned_start' => $start !== '' ? $start : null,
+                    'planned_end' => $end !== '' ? $end : null,
+                    'created_by' => (int) Session::getLoginUserID(),
+                    'date_creation' => $now,
+                    'date_mod' => $now,
+                ]);
 
-            if ($inventoryInsert) {
-                $id = (int) $DB->insertId();
-                if ($id > 0) {
-                    PluginDepartmentassetsInventory::log($id, 'created', 'Tạo đợt kiểm kê.');
-                    Html::redirect($CFG_GLPI['root_doc'] . '/plugins/departmentassets/front/inventories.php');
+                if (!$inventoryInsert) {
+                    throw new RuntimeException(
+                        'MariaDB error ' . $DB->errno() . ': ' . $DB->error()
+                    );
                 }
-                $message = 'Đợt đã được tạo nhưng không lấy được ID bản ghi. Kiểm tra nhật ký hệ thống.';
-            } else {
-                $message = 'Không tạo được đợt. MariaDB error '
-                    . $DB->errno() . ': ' . $DB->error();
+
+                $id = (int) $DB->insertId();
+                if ($id <= 0) {
+                    throw new RuntimeException('Đã INSERT nhưng không lấy được ID đợt kiểm kê.');
+                }
+
+                if (!PluginDepartmentassetsInventory::log($id, 'created', 'Tạo đợt kiểm kê.')) {
+                    throw new RuntimeException(
+                        'Đợt đã được ghi nhưng không ghi được nhật ký: '
+                        . $DB->errno() . ' ' . $DB->error()
+                    );
+                }
+
+                $DB->commit();
+                $transactionStarted = false;
+                Html::redirect(
+                    $CFG_GLPI['root_doc']
+                    . '/plugins/departmentassets/front/inventories.php?created=' . $id
+                );
+            } catch (Throwable $e) {
+                if ($transactionStarted) {
+                    $DB->rollBack();
+                }
+                Toolbox::logInFile(
+                    'departmentassets',
+                    'Inventory creation failed: ' . $e->getMessage() . PHP_EOL
+                );
+                $message = 'Không tạo được đợt kiểm kê. ' . $e->getMessage();
             }
         }
     }

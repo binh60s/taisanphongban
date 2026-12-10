@@ -44,6 +44,14 @@ function plugin_departmentassets_username($id)
     return getUserName($id);
 }
 
+function plugin_departmentassets_entity_label($value)
+{
+    $value = html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $parts = preg_split('/\\s*>\\s*/u', $value);
+    $label = trim((string) end($parts));
+    return $label !== '' ? $label : '—';
+}
+
 function plugin_departmentassets_itemtype_name($itemtype)
 {
     $item = getItemForItemtype($itemtype);
@@ -81,9 +89,11 @@ function plugin_departmentassets_cell($column, $asset)
             return plugin_departmentassets_username($asset['users_id']);
 
         case 'user_department':
-            return plugin_departmentassets_dropdown(
-                'glpi_entities',
-                $asset['user_department_id']
+            return plugin_departmentassets_entity_label(
+                plugin_departmentassets_dropdown(
+                    'glpi_entities',
+                    $asset['user_department_id']
+                )
             );
 
         case 'groups_id':
@@ -635,5 +645,7 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 HTML;
+
+echo "<br/><br/><br/><br/>";
 
 Html::footer();
