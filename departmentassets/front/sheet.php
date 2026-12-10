@@ -26,12 +26,12 @@ if (!$sheet || !Session::haveAccessToEntity((int) $sheet['entities_id'])) {
 
 $sheetId = (int) $sheet['id'];
 $inventoryId = (int) $sheet['inventories_id'];
-$inventoryScope = getEntitiesRestrictCriteria('glpi_plugin_departmentassets_inventories');
-$inventoryScope['id'] = $inventoryId;
+// Sheet-level Entity access is the authorization boundary for department approvers.
+// Do not require access to the inventory's parent Entity (often Root) as well.
 $inventory = $DB->request([
     'SELECT' => ['id', 'name', 'code', 'status', 'snapshot_at'],
     'FROM' => 'glpi_plugin_departmentassets_inventories',
-    'WHERE' => $inventoryScope,
+    'WHERE' => ['id' => $inventoryId],
     'LIMIT' => 1,
 ])->current();
 
