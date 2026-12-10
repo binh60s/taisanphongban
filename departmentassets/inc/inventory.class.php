@@ -319,7 +319,8 @@ class PluginDepartmentassetsInventory
 
             require_once __DIR__ . '/asset.class.php';
             $deniedCount = 0;
-            $assets = PluginDepartmentassetsAsset::getAssets(true, $deniedCount);
+            $deniedByEntity = [];
+            $assets = PluginDepartmentassetsAsset::getAssets(false, $deniedCount, $deniedByEntity);
             $now = date('Y-m-d H:i:s');
             $excludedAssets = [];
             foreach ($DB->request([
@@ -336,6 +337,13 @@ class PluginDepartmentassetsInventory
                 'WHERE' => ['inventories_id' => $inventoryId],
             ]) as $excluded) {
                 $excludedSheets[(int) $excluded['entities_id']] = true;
+            }
+            foreach ($deniedByEntity as $deniedEntityId => $deniedCountForEntity) {
+                if ((int) $deniedCountForEntity > 0 && !isset($excludedSheets[(int) $deniedEntityId])) {
+                    throw new RuntimeException(
+                        'Snapshot blocked: unreadable assets remain in Entity #' . (int) $deniedEntityId . '. Restore read permission or exclude the entire Entity Sheet with a reason.'
+                    );
+                }
             }
             $assetEntities = [];
             foreach ($assets as $asset) {
@@ -370,7 +378,7 @@ class PluginDepartmentassetsInventory
                     ];
                 }
             }
-            $actualScopeHash = self::buildScopeHash($assets, $excludedAssets, $excludedSheets, $links);
+            $actualScopeHash = self::buildScopeHash($assets, $excludedAssets, $excludedSheets, $links, $deniedByEntity);
             if (!hash_equals($expectedScopeHash, $actualScopeHash)) {
                 throw new RuntimeException('The reviewed asset scope changed before Snapshot creation. Reload the preview and review it again.');
             }
@@ -530,7 +538,7 @@ class PluginDepartmentassetsInventory
             return false;
         }
     }
-    private static function buildScopeHash($assets, $excludedAssets, $excludedSheets, $links)
+    private static function buildScopeHash($assets, $excludedAssets, $excludedSheets, $links, $deniedByEntity)
     {
         $assetMap = [];
         foreach ($assets as $asset) {
@@ -553,10 +561,16 @@ class PluginDepartmentassetsInventory
             return [$a['computers_id'], $a['itemtype'], $a['items_id']]
                 <=> [$b['computers_id'], $b['itemtype'], $b['items_id']];
         });
+        $deniedMap = [];
+        foreach ($deniedByEntity as $entityId => $count) {
+            $deniedMap[(int) $entityId] = (int) $count;
+        }
+        ksort($deniedMap);
         $payload = [
             'assets' => $assetMap,
             'excluded_assets' => $assetExclusions,
             'excluded_sheets' => $sheetExclusions,
+            'denied_assets_by_entity' => $deniedMap,
             'links' => $normalizedLinks,
         ];
         return hash('sha256', json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
@@ -617,7 +631,8 @@ class PluginDepartmentassetsInventory
         }
         require_once __DIR__ . '/asset.class.php';
         $deniedCount = 0;
-        $assets = PluginDepartmentassetsAsset::getAssets(false, $deniedCount);
+        $deniedByEntity = [];
+        $assets = PluginDepartmentassetsAsset::getAssets(false, $deniedCount, $deniedByEntity);
         $excludedAssets = [];
         foreach ($DB->request([
             'SELECT' => ['itemtype', 'items_id', 'reason', 'users_id', 'date_creation'],
@@ -648,6 +663,7 @@ class PluginDepartmentassetsInventory
                     'assets' => 0,
                     'included' => 0,
                     'excluded' => 0,
+                    'denied' => 0,
                     'items' => [],
                 ];
             }
@@ -666,6 +682,19 @@ class PluginDepartmentassetsInventory
             $asset['is_excluded'] = $excluded;
             $asset['exclusion_reason'] = $excludedAssets[$key]['reason'] ?? ($excludedSheets[$entityId]['reason'] ?? '');
             $byEntity[$entityId]['items'][] = $asset;
+        }
+        foreach ($deniedByEntity as $entityId => $count) {
+            if (!isset($byEntity[(int) $entityId])) {
+                $byEntity[(int) $entityId] = [
+                    'entities_id' => (int) $entityId,
+                    'assets' => 0,
+                    'included' => 0,
+                    'excluded' => 0,
+                    'denied' => 0,
+                    'items' => [],
+                ];
+            }
+            $byEntity[(int) $entityId]['denied'] = (int) $count;
         }
         foreach ($byEntity as $entityId => &$entitySummary) {
             if (isset($excludedSheets[(int) $entityId])) {
@@ -713,6 +742,11 @@ class PluginDepartmentassetsInventory
             'excluded_assets' => $excludedAssets,
             'excluded_sheets' => $excludedSheets,
             'denied_count' => $deniedCount,
+            'denied_by_entity' => $deniedByEntity,
+            'unresolved_denied_count' => array_sum(array_intersect_key(
+                $deniedByEntity,
+                array_flip(array_diff(array_keys($deniedByEntity), array_keys($excludedSheets)))
+            )),
             'conflicts' => $conflicts,
         ];
     }
