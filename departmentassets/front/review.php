@@ -129,6 +129,34 @@ if ($preview['denied_count'] > 0) {
 if ($unresolvedConflicts) {
     echo "<div class='alert alert-warning'><strong>Quan hệ khác Entity cần xử lý:</strong> " . count($unresolvedConflicts) . " cặp máy tính–thiết bị ngoại vi có Entity khác nhau. Không tự chuyển tài sản sang Sheet của máy tính. Hãy sửa Entity gốc trong GLPI hoặc loại trừ có lý do trước Snapshot.</div>";
 }
+$assetLabels = [];
+foreach ($preview['assets'] as $assetRow) {
+    $assetLabels[$assetRow['itemtype'] . ':' . (int) $assetRow['id']] = $assetRow;
+}
+echo "<div class='card mb-3'><div class='card-header'><strong>Quan hệ máy tính – thiết bị ngoại vi</strong><span class='text-muted ms-2'>" . count($preview['links']) . " liên kết trong phạm vi có thể đọc</span></div><div class='table-responsive'><table class='table table-sm table-striped mb-0'><thead><tr><th>Máy tính</th><th>Entity máy tính</th><th>Thiết bị liên kết</th><th>Entity thiết bị</th><th>Đánh giá</th></tr></thead><tbody>";
+if (!$preview['links']) {
+    echo "<tr><td colspan='5' class='text-center text-muted'>Không có liên kết máy tính – thiết bị ngoại vi trong phạm vi này.</td></tr>";
+}
+foreach ($preview['links'] as $link) {
+    $computerKey = 'Computer:' . (int) $link['computers_id'];
+    $linkedKey = $link['itemtype'] . ':' . (int) $link['items_id'];
+    $computer = $assetLabels[$computerKey] ?? null;
+    $linked = $assetLabels[$linkedKey] ?? null;
+    if (!$computer || !$linked) continue;
+    $differentEntity = (int) $computer['entities_id'] !== (int) $linked['entities_id'];
+    $computerExcluded = isset($preview['excluded_assets'][$computerKey])
+        || isset($preview['excluded_sheets'][(int) $computer['entities_id']]);
+    $linkedExcluded = isset($preview['excluded_assets'][$linkedKey])
+        || isset($preview['excluded_sheets'][(int) $linked['entities_id']]);
+    $reviewStatus = !$differentEntity ? 'Cùng Entity'
+        : (($computerExcluded || $linkedExcluded) ? 'Khác Entity – đã loại trừ một phía' : 'Khác Entity – cần xử lý');
+    echo "<tr><td>" . plugin_departmentassets_review_escape($computer['name']) . " (#" . (int) $computer['id'] . ")</td>";
+    echo "<td>" . plugin_departmentassets_review_escape(Dropdown::getDropdownName('glpi_entities', (int) $computer['entities_id'])) . "</td>";
+    echo "<td>" . plugin_departmentassets_review_escape($linked['name']) . " · " . plugin_departmentassets_review_escape($link['itemtype']) . " (#" . (int) $linked['id'] . ")</td>";
+    echo "<td>" . plugin_departmentassets_review_escape(Dropdown::getDropdownName('glpi_entities', (int) $linked['entities_id'])) . "</td>";
+    echo "<td>" . plugin_departmentassets_review_escape($reviewStatus) . "</td></tr>";
+}
+echo "</tbody></table></div></div>";
 echo "<div class='card mb-3'><div class='card-header'><strong>Tổng hợp theo Entity</strong></div><div class='table-responsive'><table class='table table-striped mb-0'><thead><tr><th>Entity / Sheet dự kiến</th><th class='text-end'>Tổng</th><th class='text-end'>Đưa vào</th><th class='text-end'>Loại trừ</th><th>Thao tác</th></tr></thead><tbody>";
 if (!$preview['entities']) {
     echo "<tr><td colspan='5' class='text-center text-muted'>Không có tài sản đọc được trong phạm vi hiện tại.</td></tr>";
