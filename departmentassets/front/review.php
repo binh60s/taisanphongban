@@ -165,7 +165,7 @@ if (!$preview['entities']) {
 foreach ($preview['entities'] as $entityId => $entity) {
     $sheetExcluded = isset($preview['excluded_sheets'][$entityId]);
     $entityName = Dropdown::getDropdownName('glpi_entities', (int) $entityId);
-    echo "<tr><td><strong>" . plugin_departmentassets_review_escape($entityName) . "</strong>" . ($sheetExcluded ? " <span class='badge bg-secondary'>Đã loại Sheet</span>" : "") . "</td><td class='text-end'>" . (int) $entity['assets'] . "</td><td class='text-end'>" . ($sheetExcluded ? 0 : (int) $entity['included']) . "</td><td class='text-end'>" . (int) $entity['excluded'] . "</td><td>";
+    echo "<tr><td><strong>" . plugin_departmentassets_review_escape($entityName) . "</strong>" . ($sheetExcluded ? " <span class='badge bg-secondary'>Đã loại Sheet</span><div class='small text-muted'>" . plugin_departmentassets_review_escape($preview['excluded_sheets'][$entityId]['reason']) . "</div>" : "") . "</td><td class='text-end'>" . (int) $entity['assets'] . "</td><td class='text-end'>" . ($sheetExcluded ? 0 : (int) $entity['included']) . "</td><td class='text-end'>" . (int) $entity['excluded'] . "</td><td>";
     if ($sheetExcluded) {
         echo "<form method='post' class='d-inline'>" . Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]) . Html::hidden('inventory_id', ['value' => $inventoryId]) . Html::hidden('entities_id', ['value' => (int) $entityId]) . "<input type='hidden' name='reason' value='Khôi phục Sheet vào phạm vi Draft'><button class='btn btn-sm btn-outline-success' name='restore_sheet' value='1'>Khôi phục Sheet</button></form>";
     } else {
