@@ -15,6 +15,15 @@ function plugin_departmentassets_post_user($userId)
     return (int) $userId > 0 ? getUserName((int) $userId) : '—';
 }
 
+function plugin_departmentassets_post_sheet_label($value)
+{
+    // Sheet names may contain a full Entity path; show only the final department.
+    $value = html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $parts = preg_split('/\\s*>\\s*/u', $value);
+    $label = trim((string) end($parts));
+    return $label !== '' ? $label : '—';
+}
+
 function plugin_departmentassets_post_valid_date($value)
 {
     if ($value === '') {
@@ -406,12 +415,14 @@ if ($canManage) {
     echo "</div>";
 }
 
-echo "<div class='card mb-3'><div class='card-header'><strong>Đối chiếu snapshot và kết quả thực tế</strong></div><div class='table-responsive'><table class='table table-striped table-hover mb-0' style='min-width:1050px'><thead><tr><th>Phòng ban</th><th>Loại</th><th>Tên tài sản</th><th>Serial</th><th>Mã tài sản (ezBook)</th><th>Kết quả</th><th>Ghi chú</th></tr></thead><tbody>";
+echo "<div class='card mb-3 post-inventory-reconciliation'><div class='card-header'><strong>Đối chiếu snapshot và kết quả thực tế</strong></div><div class='table-responsive'><table class='table table-striped table-hover mb-0' style='min-width:1050px'><thead><tr><th>Phòng ban</th><th>Loại</th><th>Tên tài sản</th><th>Serial</th><th>Mã tài sản (ezBook)</th><th>Kết quả</th><th>Ghi chú</th></tr></thead><tbody>";
 if (!$assets) {
     echo "<tr><td colspan='7' class='text-center text-muted'>Không có tài sản trong phạm vi được phép xem.</td></tr>";
 } else {
     foreach ($assets as $asset) {
-        $sheetName = $accessibleSheets[(int) $asset['sheets_id']]['name'] ?? '—';
+        $sheetName = plugin_departmentassets_post_sheet_label(
+            $accessibleSheets[(int) $asset['sheets_id']]['name'] ?? '—'
+        );
         echo "<tr><td>" . plugin_departmentassets_post_escape($sheetName) . "</td>";
         echo "<td>" . plugin_departmentassets_post_escape($asset['itemtype']) . "</td>";
         echo "<td>" . plugin_departmentassets_post_escape($asset['snapshot_name']) . "</td>";
@@ -471,7 +482,22 @@ echo "</tbody></table></div></div>";
 echo "</div>";
 echo <<<'HTML'
 <style>
+.post-inventory-reconciliation .table-responsive {
+    max-height: 800px;
+    overflow-y: auto;
+    overflow-x: auto;
+}
+.post-inventory-reconciliation .table-responsive thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--bs-table-bg, #fff);
+}
 @media print {
+    .post-inventory-reconciliation .table-responsive {
+        max-height: none !important;
+        overflow: visible !important;
+    }
     #header, .navbar, .page-header, .btn, form { display: none !important; }
     body { background: #fff !important; }
     .container-fluid { width: 100% !important; max-width: none !important; }
