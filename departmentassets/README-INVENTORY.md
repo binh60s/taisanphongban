@@ -33,3 +33,22 @@ Bổ sung module kiểm kê cho plugin GLPI 10.0.x. Không thay thế danh sách
 - Không thay đổi quyền Documents. Tệp vẫn được quản lý và kiểm tra theo quyền GLPI.
 - Uninstall plugin không xóa các bảng kiểm kê để tránh mất hồ sơ lịch sử.
 - Bản đầu tiên chỉ cho tài khoản có quyền GLPI config UPDATE tạo đợt, chốt snapshot và khóa kỳ. Danh sách đợt vẫn bị giới hạn theo Entity đang hoạt động. Phân quyền nghiệp vụ chi tiết theo nhân viên/trưởng phòng/IT/quản trị kiểm kê chưa được bật trong bản đầu tiên.
+
+
+## Quy trình xác nhận và chốt đợt (1.0.12)
+
+1. Quản lý kiểm kê (tài khoản có quyền GLPI `config UPDATE`) tạo đợt và tạo snapshot như trước.
+2. Tại trang chi tiết đợt, quản lý phân công một User đang hoạt động cho từng Sheet. Chọn trưởng phòng/người đại diện phòng ban có quyền truy cập Entity tương ứng trong GLPI.
+3. Nhân viên kiểm kê cập nhật checkbox Có/Không và ghi chú, sau đó nhấn SAVE. Mỗi lần lưu cập nhật người lưu/thời điểm lưu ở cấp Sheet và ghi nhật ký thao tác.
+4. User được phân công mở Sheet, rà soát kết quả và nhấn **XÁC NHẬN SHEET**. Quản lý có quyền `config UPDATE` cũng có thể xác nhận thay người được phân công trong trường hợp cần xử lý ngoại lệ. Xác nhận chỉ thực hiện sau khi Sheet đã được SAVE.
+5. Sheet đã xác nhận chuyển trạng thái `confirmed` và khóa việc SAVE.
+6. Quản lý chỉ có thể **CHỐT ĐỢT KIỂM KÊ** khi có ít nhất một Sheet và tất cả Sheet trong đợt đều ở trạng thái `confirmed`. Khi chốt, hệ thống lưu `closed_by`, `closed_at`, `locked_at` và ghi nhật ký.
+7. Sau khi chốt, các Sheet chỉ xem; kết quả không thể thay đổi qua giao diện kiểm kê.
+8. Trang **Báo cáo kiểm kê** hiển thị tổng hợp theo Sheet/phòng ban và chi tiết từng tài sản; hỗ trợ in từ trình duyệt và xuất CSV UTF-8 để mở bằng Excel.
+
+## Cập nhật schema 1.0.12
+
+- Bổ sung `closed_by` và `closed_at` vào bảng đợt kiểm kê.
+- Giữ nguyên dữ liệu các bảng hiện tại; migration chỉ bổ sung hai cột nếu chưa tồn tại.
+- Sau khi cập nhật mã nguồn, vào Setup > Plugins, chọn Department Assets > Uninstall rồi Install lại để chạy schema migration. Hook Uninstall giữ nguyên dữ liệu kiểm kê. Vẫn cần sao lưu database trước khi thực hiện.
+- Phiên bản này vẫn dùng quyền quản trị đợt hiện có: tạo snapshot, phân công và chốt đợt yêu cầu GLPI `config UPDATE`; xác nhận Sheet cho User được phân công (hoặc quản lý có quyền trên). User được phân công phải có quyền truy cập Entity của Sheet.
