@@ -12,6 +12,14 @@ function plugin_departmentassets_detail_escape($value)
     return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+
+function plugin_departmentassets_detail_entity_label($value)
+{
+    $value = html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $parts = preg_split('/\\s*>\\s*/u', $value);
+    $label = trim((string) end($parts));
+    return $label !== '' ? $label : '—';
+}
 function plugin_departmentassets_user_label($userId)
 {
     $userId = (int) $userId;
@@ -315,7 +323,9 @@ if (!$sheetRows) {
 } else {
     foreach ($sheetRows as $sheet) {
         $sheetId = (int) $sheet['id'];
-        $sheetEntityName = Dropdown::getDropdownName('glpi_entities', (int) $sheet['entities_id']);
+        $sheetEntityName = plugin_departmentassets_detail_entity_label(
+            Dropdown::getDropdownName('glpi_entities', (int) $sheet['entities_id'])
+        );
         $sheetUrl = $baseUrl . 'sheet.php?id=' . $sheetId;
         $confirmedName = plugin_departmentassets_user_label($sheet['confirmed_by']);
         echo "<tr>";
@@ -374,4 +384,5 @@ if (!$hasLogs) {
 }
 echo "</tbody></table></div></div>";
 echo "</div>";
+echo "<div class='departmentassets-page-bottom-spacing' aria-hidden='true'><br><br><br><br></div>";
 Html::footer();
