@@ -64,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $validUser = (bool) $user;
         }
 
-        if (!$sheet || $inventory['status'] !== 'open' || $sheet['status'] !== 'open' || !$validUser) {
+        if (!$sheet || !Session::haveAccessToEntity((int) $sheet['entities_id']) || $inventory['status'] !== 'open' || $sheet['status'] !== 'open' || !$validUser) {
             $message = 'Không thể phân công: đợt/Sheet không còn mở hoặc người dùng không hợp lệ.';
             $messageType = 'danger';
         } else {
