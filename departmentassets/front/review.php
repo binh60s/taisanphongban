@@ -148,8 +148,9 @@ foreach ($preview['links'] as $link) {
         || isset($preview['excluded_sheets'][(int) $computer['entities_id']]);
     $linkedExcluded = isset($preview['excluded_assets'][$linkedKey])
         || isset($preview['excluded_sheets'][(int) $linked['entities_id']]);
-    $reviewStatus = !$differentEntity ? 'Cùng Entity'
-        : (($computerExcluded || $linkedExcluded) ? 'Khác Entity – đã loại trừ một phía' : 'Khác Entity – cần xử lý');
+    $reviewStatus = $differentEntity
+        ? (($computerExcluded || $linkedExcluded) ? 'Khác Entity – đã loại trừ ít nhất một phía' : 'Khác Entity – cần xử lý')
+        : (($computerExcluded || $linkedExcluded) ? 'Cùng Entity – có tài sản bị loại trừ' : 'Cùng Entity');
     echo "<tr><td>" . plugin_departmentassets_review_escape($computer['name']) . " (#" . (int) $computer['id'] . ")</td>";
     echo "<td>" . plugin_departmentassets_review_escape(Dropdown::getDropdownName('glpi_entities', (int) $computer['entities_id'])) . "</td>";
     echo "<td>" . plugin_departmentassets_review_escape($linked['name']) . " · " . plugin_departmentassets_review_escape($link['itemtype']) . " (#" . (int) $linked['id'] . ")</td>";
