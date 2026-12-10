@@ -78,7 +78,7 @@ Bổ sung module kiểm kê cho plugin GLPI 10.0.x. Không thay thế danh sách
 
 1. Tạo đợt kiểm kê ở trạng thái **Nháp**. Chưa tạo Sheet và chưa ghi Snapshot.
 2. Mở **Rà soát phạm vi** để xem tổng tài sản theo Entity, bao gồm Entity không có tài sản, số lượng dự kiến đưa vào và số lượng bị loại trừ.
-3. Kiểm tra tài sản không đọc được do quyền GLPI. Nếu có, Snapshot bị chặn cho đến khi quyền được điều chỉnh.
+3. Kiểm tra tài sản không đọc được do quyền GLPI theo từng Entity. Snapshot bị chặn nếu các tài sản này còn nằm trong Entity được đưa vào; có thể điều chỉnh quyền hoặc loại toàn bộ Sheet/Entity tương ứng với lý do.
 4. Kiểm tra các liên kết máy tính – thiết bị ngoại vi. Nếu hai tài sản có Entity khác nhau, hệ thống cảnh báo và không tự chuyển thiết bị ngoại vi sang Entity của máy tính. Sửa Entity gốc trong GLPI hoặc loại trừ một phía với lý do.
 5. Có thể loại trừ từng tài sản hoặc toàn bộ Sheet/Entity, bắt buộc ghi lý do; có thể khôi phục trong khi đợt vẫn là Nháp. Các thao tác chỉ thay đổi phạm vi Draft và nhật ký plugin, không sửa hoặc xóa tài sản GLPI.
 6. Khi phạm vi hợp lệ, người quản lý xác nhận và tạo Snapshot. Sheet chỉ được tạo cho Entity có tài sản thực sự được đưa vào; mỗi tài sản nằm ở Sheet theo Entity gốc của chính nó.
