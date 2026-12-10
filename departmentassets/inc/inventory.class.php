@@ -19,6 +19,8 @@ class PluginDepartmentassetsInventory
             `planned_end` date DEFAULT NULL,
             `snapshot_at` datetime DEFAULT NULL,
             `locked_at` datetime DEFAULT NULL,
+            `closed_by` int unsigned NOT NULL DEFAULT 0,
+            `closed_at` datetime DEFAULT NULL,
             `created_by` int unsigned NOT NULL DEFAULT 0,
             `date_creation` datetime DEFAULT NULL,
             `date_mod` datetime DEFAULT NULL,
@@ -162,6 +164,24 @@ class PluginDepartmentassetsInventory
             if (!$DB->queryOrDie(
                 "ALTER TABLE `$sheetTable` ADD `checked_at` datetime DEFAULT NULL AFTER `checked_by`",
                 'Add sheet-level check time'
+            )) {
+                return false;
+            }
+        }
+
+        $inventoryTable = 'glpi_plugin_departmentassets_inventories';
+        if (!$DB->fieldExists($inventoryTable, 'closed_by')) {
+            if (!$DB->queryOrDie(
+                "ALTER TABLE `$inventoryTable` ADD `closed_by` int unsigned NOT NULL DEFAULT 0 AFTER `locked_at`",
+                'Add inventory closing user'
+            )) {
+                return false;
+            }
+        }
+        if (!$DB->fieldExists($inventoryTable, 'closed_at')) {
+            if (!$DB->queryOrDie(
+                "ALTER TABLE `$inventoryTable` ADD `closed_at` datetime DEFAULT NULL AFTER `closed_by`",
+                'Add inventory closing time'
             )) {
                 return false;
             }
