@@ -77,6 +77,15 @@ class PluginDepartmentassetsPreference
             $needsUpdate = true;
         }
 
+        // Bổ sung Mã tài sản (ezBook) cho cấu hình được tạo trước khi
+        // có cột này. Nếu cột đã có trong thứ tự nhưng đang bị ẩn,
+        // giữ nguyên lựa chọn ẩn của người dùng.
+        if (!in_array('otherserial', $order, true)) {
+            $order[] = 'otherserial';
+            $visible[] = 'otherserial';
+            $needsUpdate = true;
+        }
+
         if ($needsUpdate) {
             $DB->update(
                 'glpi_plugin_departmentassets_preferences',
