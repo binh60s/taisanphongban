@@ -271,12 +271,13 @@ class PluginDepartmentassetsInventory
         ]);
     }
 
-    public static function createSnapshot($inventoryId)
+    public static function createSnapshot($inventoryId, $expectedScopeHash)
     {
         global $DB;
         $inventoryId = (int) $inventoryId;
         if (
             $inventoryId <= 0
+            || !is_string($expectedScopeHash) || !preg_match('/^[a-f0-9]{64}$/', $expectedScopeHash)
             || !Session::getLoginUserID()
             || !Session::haveRight('config', UPDATE)
         ) {
@@ -369,8 +370,12 @@ class PluginDepartmentassetsInventory
                     ];
                 }
             }
+            $actualScopeHash = self::buildScopeHash($assets, $excludedAssets, $excludedSheets, $links);
+            if (!hash_equals($expectedScopeHash, $actualScopeHash)) {
+                throw new RuntimeException('The reviewed asset scope changed before Snapshot creation. Reload the preview and review it again.');
+            }
+
             $sheets = [];
-            $snapshotKeys = [];
             foreach ($assets as $asset) {
                 $assetEntity = (int) $asset['entities_id'];
                 $assetKey = $asset['itemtype'] . ':' . (int) $asset['id'];
@@ -525,6 +530,38 @@ class PluginDepartmentassetsInventory
             return false;
         }
     }
+    private static function buildScopeHash($assets, $excludedAssets, $excludedSheets, $links)
+    {
+        $assetMap = [];
+        foreach ($assets as $asset) {
+            $assetMap[$asset['itemtype'] . ':' . (int) $asset['id']] = $asset;
+        }
+        ksort($assetMap);
+        $assetExclusions = array_keys($excludedAssets);
+        $sheetExclusions = array_map('intval', array_keys($excludedSheets));
+        sort($assetExclusions);
+        sort($sheetExclusions);
+        $normalizedLinks = [];
+        foreach ($links as $link) {
+            $normalizedLinks[] = [
+                'computers_id' => (int) $link['computers_id'],
+                'itemtype' => (string) $link['itemtype'],
+                'items_id' => (int) $link['items_id'],
+            ];
+        }
+        usort($normalizedLinks, function ($a, $b) {
+            return [$a['computers_id'], $a['itemtype'], $a['items_id']]
+                <=> [$b['computers_id'], $b['itemtype'], $b['items_id']];
+        });
+        $payload = [
+            'assets' => $assetMap,
+            'excluded_assets' => $assetExclusions,
+            'excluded_sheets' => $sheetExclusions,
+            'links' => $normalizedLinks,
+        ];
+        return hash('sha256', json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    }
+
     /**
      * Non-destructive schema migration for Draft scope exclusions.
      */
@@ -638,6 +675,7 @@ class PluginDepartmentassetsInventory
         }
         unset($entitySummary);
         $conflicts = [];
+        $links = [];
         if ($DB->tableExists('glpi_computers_items')) {
             foreach ($DB->request([
                 'SELECT' => ['computers_id', 'itemtype', 'items_id'],
@@ -645,6 +683,13 @@ class PluginDepartmentassetsInventory
             ]) as $link) {
                 $computerKey = 'Computer:' . (int) $link['computers_id'];
                 $linkedKey = (string) $link['itemtype'] . ':' . (int) $link['items_id'];
+                if (isset($assetEntities[$computerKey], $assetEntities[$linkedKey])) {
+                    $links[] = [
+                        'computers_id' => (int) $link['computers_id'],
+                        'itemtype' => (string) $link['itemtype'],
+                        'items_id' => (int) $link['items_id'],
+                    ];
+                }
                 if (isset($assetEntities[$computerKey], $assetEntities[$linkedKey])
                     && $assetEntities[$computerKey] !== $assetEntities[$linkedKey]) {
                     $conflicts[] = [
@@ -658,8 +703,11 @@ class PluginDepartmentassetsInventory
             }
         }
         ksort($byEntity);
+        $scopeHash = self::buildScopeHash($assets, $excludedAssets, $excludedSheets, $links);
         return [
             'inventory' => $inventory,
+            'scope_hash' => $scopeHash,
+            'links' => $links,
             'entities' => $byEntity,
             'assets' => $assets,
             'excluded_assets' => $excludedAssets,
