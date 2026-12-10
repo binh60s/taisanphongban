@@ -525,6 +525,43 @@ class PluginDepartmentassetsInventory
             return false;
         }
     }
+    /**
+     * Non-destructive schema migration for Draft scope exclusions.
+     */
+    public static function installScopeSchema()
+    {
+        global $DB;
+        $queries = [
+            "CREATE TABLE IF NOT EXISTS `glpi_plugin_departmentassets_inventory_exclusions` (
+                `id` int unsigned NOT NULL AUTO_INCREMENT,
+                `inventories_id` int unsigned NOT NULL,
+                `itemtype` varchar(100) NOT NULL,
+                `items_id` int unsigned NOT NULL,
+                `reason` text NOT NULL,
+                `users_id` int unsigned NOT NULL DEFAULT 0,
+                `date_creation` datetime DEFAULT NULL,
+                PRIMARY KEY (`id`), UNIQUE KEY `uniq_inventory_asset_exclusion` (`inventories_id`, `itemtype`, `items_id`),
+                KEY `inventories_id` (`inventories_id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+            "CREATE TABLE IF NOT EXISTS `glpi_plugin_departmentassets_inventory_sheet_exclusions` (
+                `id` int unsigned NOT NULL AUTO_INCREMENT,
+                `inventories_id` int unsigned NOT NULL,
+                `entities_id` int unsigned NOT NULL,
+                `reason` text NOT NULL,
+                `users_id` int unsigned NOT NULL DEFAULT 0,
+                `date_creation` datetime DEFAULT NULL,
+                PRIMARY KEY (`id`), UNIQUE KEY `uniq_inventory_sheet_exclusion` (`inventories_id`, `entities_id`),
+                KEY `inventories_id` (`inventories_id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+        ];
+        foreach ($queries as $query) {
+            if (!$DB->queryOrDie($query, 'Create departmentassets Draft scope exclusion schema')) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     public static function getDraftPreview($inventoryId)
     {
         global $DB;
