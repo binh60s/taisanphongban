@@ -101,6 +101,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new RuntimeException('Không thể mở khóa: đợt kiểm kê phải còn mở và Sheet phải ở trạng thái đã xác nhận.');
             }
 
+            $inventoryClaim = $DB->update(
+                'glpi_plugin_departmentassets_inventories',
+                ['status' => 'sheet_unlocking'],
+                ['id' => $inventoryId, 'status' => 'open']
+            );
+            if (!$inventoryClaim || (int) $DB->affectedRows() !== 1) {
+                throw new RuntimeException('Đợt đã bị khóa hoặc đang có thao tác khác; không thể mở khóa Sheet.');
+            }
+
             $updated = $DB->update('glpi_plugin_departmentassets_inventory_sheets', [
                 'status' => 'open',
                 'confirmed_by' => 0,
@@ -116,6 +125,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $sheetId
             )) {
                 throw new RuntimeException('Không ghi được nhật ký mở khóa Sheet.');
+            }
+            $inventoryReleased = $DB->update(
+                'glpi_plugin_departmentassets_inventories',
+                ['status' => 'open'],
+                ['id' => $inventoryId, 'status' => 'sheet_unlocking']
+            );
+            if (!$inventoryReleased || (int) $DB->affectedRows() !== 1) {
+                throw new RuntimeException('Không thể giải phóng khóa cập nhật đợt kiểm kê.');
             }
             $DB->commit();
             $transactionStarted = false;
