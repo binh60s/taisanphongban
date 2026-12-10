@@ -480,6 +480,7 @@ if (!$actions) {
 echo "</tbody></table></div></div>";
 
 echo "</div>";
+echo "<br/><br/><br/><br/>";
 echo <<<'HTML'
 <style>
 .post-inventory-reconciliation .table-responsive {
