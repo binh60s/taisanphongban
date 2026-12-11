@@ -4,6 +4,9 @@ Session::checkCentralAccess();
 require_once __DIR__ . '/../inc/inventory.class.php';
 global $DB, $CFG_GLPI;
 
+$isAjaxRequest = isset($_SERVER['HTTP_X_REQUESTED_WITH'])
+    && strtolower((string) $_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest';
+
 function plugin_departmentassets_review_escape($value)
 {
     return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -31,6 +34,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $exclude
         );
         if ($ok) {
+            if ($isAjaxRequest) {
+                header('Content-Type: application/json; charset=UTF-8');
+                echo json_encode(['success' => true, 'message' => $exclude ? 'Đã loại tài sản khỏi phạm vi.' : 'Đã khôi phục tài sản vào phạm vi.']);
+                exit;
+            }
             Html::redirect($CFG_GLPI['root_doc'] . '/plugins/departmentassets/front/review.php?id=' . $inventoryId);
         }
         $message = 'Không lưu được thay đổi. Hãy kiểm tra đợt vẫn ở trạng thái Nháp, quyền quản lý và lý do loại trừ.';
@@ -47,6 +55,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $exclude
         );
         if ($ok) {
+            if ($isAjaxRequest) {
+                header('Content-Type: application/json; charset=UTF-8');
+                echo json_encode(['success' => true, 'message' => $exclude ? 'Đã loại Sheet khỏi phạm vi.' : 'Đã khôi phục Sheet vào phạm vi.']);
+                exit;
+            }
             Html::redirect($CFG_GLPI['root_doc'] . '/plugins/departmentassets/front/review.php?id=' . $inventoryId);
         }
         $message = 'Không lưu được thay đổi Sheet. Hãy kiểm tra trạng thái Nháp và lý do thao tác.';
@@ -89,6 +102,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+if ($isAjaxRequest && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    http_response_code(400);
+    header('Content-Type: application/json; charset=UTF-8');
+    echo json_encode([
+        'success' => false,
+        'message' => $message !== '' ? $message : 'Không thể cập nhật phạm vi kiểm kê.',
+    ]);
+    exit;
+}
+
 $preview = PluginDepartmentassetsInventory::getDraftPreview($inventoryId);
 if (!$preview) {
     Html::displayNotFoundError();
@@ -121,6 +144,8 @@ Html::header('Rà soát phạm vi kiểm kê', $_SERVER['PHP_SELF'], 'tools', 'd
 echo "<div class='container-fluid'>";
 echo "<div class='d-flex align-items-center justify-content-between flex-wrap gap-2 mb-3'><div><h2>Rà soát phạm vi kiểm kê</h2><div class='text-muted'>" . plugin_departmentassets_review_escape($preview['inventory']['code'] . ' · ' . $preview['inventory']['name']) . "</div></div><a class='btn btn-secondary' href='inventory.php?id=" . $inventoryId . "'>Chi tiết đợt</a></div>";
 if ($message !== '') echo "<div class='alert alert-" . plugin_departmentassets_review_escape($messageType) . "'>" . plugin_departmentassets_review_escape($message) . "</div>";
+echo "<div id='scope-review-feedback' class='mb-2' role='status' aria-live='polite'></div>";
+echo "<div id='scope-review-content'>";
 echo "<div class='row g-3 mb-3'>";
 foreach ([['Tài sản đọc được', $totalAssets], ['Đưa vào Snapshot', $totalIncluded], ['Loại trừ', $totalExcluded], ['Không đọc được', $totalDenied]] as $metric) {
     echo "<div class='col-md-3'><div class='card'><div class='card-body'><div class='text-muted'>" . plugin_departmentassets_review_escape($metric[0]) . "</div><div class='fs-4 fw-semibold'>" . (int) $metric[1] . "</div></div></div></div>";
@@ -170,11 +195,11 @@ if (!$preview['entities']) {
 foreach ($preview['entities'] as $entityId => $entity) {
     $sheetExcluded = isset($preview['excluded_sheets'][$entityId]);
     $entityName = Dropdown::getDropdownName('glpi_entities', (int) $entityId);
-    echo "<tr><td><strong>" . plugin_departmentassets_review_escape($entityName) . "</strong>" . ($sheetExcluded ? " <span class='badge bg-secondary'>Đã loại Sheet</span><div class='small text-muted'>" . plugin_departmentassets_review_escape($preview['excluded_sheets'][$entityId]['reason']) . "</div>" : "") . "</td><td class='text-end'>" . ((int) $entity['assets'] + (int) $entity['denied']) . "</td><td class='text-end'>" . (int) $entity['included'] . "</td><td class='text-end'>" . (int) $entity['excluded'] . "</td><td class='text-end'>" . (int) $entity['denied'] . "</td><td>";
+    echo "<tr><td><strong>" . plugin_departmentassets_review_escape($entityName) . "</strong>" . ($sheetExcluded ? " <span class='badge bg-secondary'>Đã loại Sheet</span><div class='text-muted'>" . plugin_departmentassets_review_escape($preview['excluded_sheets'][$entityId]['reason']) . "</div>" : "") . "</td><td class='text-end'>" . ((int) $entity['assets'] + (int) $entity['denied']) . "</td><td class='text-end'>" . (int) $entity['included'] . "</td><td class='text-end'>" . (int) $entity['excluded'] . "</td><td class='text-end'>" . (int) $entity['denied'] . "</td><td>";
     if ($sheetExcluded) {
-        echo "<form method='post' class='d-inline'>" . Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]) . Html::hidden('inventory_id', ['value' => $inventoryId]) . Html::hidden('entities_id', ['value' => (int) $entityId]) . "<input type='hidden' name='reason' value='Khôi phục Sheet vào phạm vi Draft'><button class='btn btn-sm btn-outline-success' name='restore_sheet' value='1'>Khôi phục Sheet</button></form>";
+        echo "<form method='post' class='d-inline' data-scope-ajax>" . Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]) . Html::hidden('inventory_id', ['value' => $inventoryId]) . Html::hidden('entities_id', ['value' => (int) $entityId]) . "<input type='hidden' name='reason' value='Khôi phục Sheet vào phạm vi Draft'><button class='btn btn-sm btn-outline-success' name='restore_sheet' value='1'>Khôi phục Sheet</button></form>";
     } else {
-        echo "<form method='post' class='d-inline' onsubmit=\"return confirm('Loại toàn bộ Sheet này khỏi đợt kiểm kê? Tài sản GLPI không bị xóa.');\">" . Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]) . Html::hidden('inventory_id', ['value' => $inventoryId]) . Html::hidden('entities_id', ['value' => (int) $entityId]) . "<input class='form-control form-control-sm d-inline-block' style='max-width:220px' name='reason' required maxlength='2000' placeholder='Lý do loại Sheet'><button class='btn btn-sm btn-outline-danger ms-1' name='exclude_sheet' value='1'>Loại Sheet</button></form>";
+        echo "<form method='post' class='d-inline' data-scope-ajax onsubmit=\"return confirm('Loại toàn bộ Sheet này khỏi đợt kiểm kê? Tài sản GLPI không bị xóa.');\">" . Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]) . Html::hidden('inventory_id', ['value' => $inventoryId]) . Html::hidden('entities_id', ['value' => (int) $entityId]) . "<input class='form-control form-control-sm d-inline-block' style='max-width:220px' name='reason' required maxlength='2000' placeholder='Lý do loại Sheet'><button class='btn btn-sm btn-outline-danger ms-1' name='exclude_sheet' value='1'>Loại Sheet</button></form>";
     }
     echo "</td></tr>";
 }
@@ -189,9 +214,9 @@ foreach ($preview['entities'] as $entityId => $entity) {
         if (isset($preview['excluded_sheets'][(int) $entityId])) {
             echo "Sheet đã bị loại. Khôi phục Sheet để thao tác từng tài sản.";
         } elseif (isset($preview['excluded_assets'][$key])) {
-            echo "<div class='mb-1'>" . plugin_departmentassets_review_escape($preview['excluded_assets'][$key]['reason']) . "</div><form method='post'>" . Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]) . Html::hidden('inventory_id', ['value' => $inventoryId]) . Html::hidden('itemtype', ['value' => $asset['itemtype']]) . Html::hidden('items_id', ['value' => (int) $asset['id']]) . "<input type='hidden' name='reason' value='Khôi phục tài sản vào phạm vi Draft'><button class='btn btn-sm btn-outline-success' name='restore_asset' value='1'>Khôi phục</button></form>";
+            echo "<div class='mb-1'>" . plugin_departmentassets_review_escape($preview['excluded_assets'][$key]['reason']) . "</div><form method='post' data-scope-ajax>" . Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]) . Html::hidden('inventory_id', ['value' => $inventoryId]) . Html::hidden('itemtype', ['value' => $asset['itemtype']]) . Html::hidden('items_id', ['value' => (int) $asset['id']]) . "<input type='hidden' name='reason' value='Khôi phục tài sản vào phạm vi Draft'><button class='btn btn-sm btn-outline-success' name='restore_asset' value='1'>Khôi phục</button></form>";
         } else {
-            echo "<form method='post' class='d-flex gap-1'>" . Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]) . Html::hidden('inventory_id', ['value' => $inventoryId]) . Html::hidden('itemtype', ['value' => $asset['itemtype']]) . Html::hidden('items_id', ['value' => (int) $asset['id']]) . "<input class='form-control form-control-sm' name='reason' required maxlength='2000' placeholder='Lý do loại tài sản'><button class='btn btn-sm btn-outline-danger text-nowrap' name='exclude_asset' value='1'>Loại</button></form>";
+            echo "<form method='post' class='d-flex gap-1' data-scope-ajax>" . Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]) . Html::hidden('inventory_id', ['value' => $inventoryId]) . Html::hidden('itemtype', ['value' => $asset['itemtype']]) . Html::hidden('items_id', ['value' => (int) $asset['id']]) . "<input class='form-control form-control-sm' name='reason' required maxlength='2000' placeholder='Lý do loại tài sản'><button class='btn btn-sm btn-outline-danger text-nowrap' name='exclude_asset' value='1'>Loại</button></form>";
         }
         echo "</td></tr>";
     }
@@ -205,5 +230,68 @@ if ($canSnapshot) {
     echo "<button class='btn btn-secondary' disabled>Chưa đủ điều kiện tạo Snapshot</button>";
 }
 echo "</div></div></div>";
+echo "</div>";
+echo "<script>
+(function () {
+    var feedback = document.getElementById("scope-review-feedback");
+
+    function showFeedback(message, type) {
+        if (!feedback) return;
+        feedback.className = "alert alert-" + type + " mb-3";
+        feedback.textContent = message;
+    }
+
+    document.addEventListener("submit", async function (event) {
+        var form = event.target;
+        if (!(form instanceof HTMLFormElement) || !form.hasAttribute("data-scope-ajax")) return;
+
+        event.preventDefault();
+        var submitter = event.submitter || null;
+        var formData = new FormData(form);
+        if (submitter && submitter.name) {
+            formData.append(submitter.name, submitter.value);
+        }
+        var buttons = form.querySelectorAll("button");
+        buttons.forEach(function (button) { button.disabled = true; });
+
+        try {
+            var response = await fetch(window.location.href, {
+                method: "POST",
+                body: formData,
+                credentials: "same-origin",
+                headers: {
+                    "X-Requested-With": "XMLHttpRequest",
+                    "Accept": "application/json"
+                }
+            });
+            var result = await response.json();
+            if (!response.ok || !result.success) {
+                throw new Error(result.message || "Không thể cập nhật phạm vi kiểm kê.");
+            }
+
+            var refresh = await fetch(window.location.href, {
+                method: "GET",
+                credentials: "same-origin",
+                headers: { "X-Requested-With": "XMLHttpRequest" }
+            });
+            if (!refresh.ok) throw new Error("Đã lưu thay đổi nhưng không tải lại được dữ liệu phạm vi.");
+
+            var html = await refresh.text();
+            var parsed = new DOMParser().parseFromString(html, "text/html");
+            var nextContent = parsed.querySelector("#scope-review-content");
+            var currentContent = document.querySelector("#scope-review-content");
+            if (!nextContent || !currentContent) {
+                throw new Error("Không tìm thấy vùng dữ liệu để cập nhật.");
+            }
+            currentContent.replaceWith(nextContent);
+            showFeedback(result.message || "Đã cập nhật phạm vi.", "success");
+        } catch (error) {
+            showFeedback(error.message || "Có lỗi khi cập nhật phạm vi.", "danger");
+        } finally {
+            buttons.forEach(function (button) { button.disabled = false; });
+        }
+    });
+})();
+</script>";
 echo "<br><br><br>";
 Html::footer();
