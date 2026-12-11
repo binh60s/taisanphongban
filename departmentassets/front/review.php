@@ -194,7 +194,7 @@ foreach ($preview['links'] as $link) {
         : (($computerExcluded || $linkedExcluded) ? 'Cùng Entity – có tài sản bị loại trừ' : 'Cùng Entity');
     echo "<tr><td>" . plugin_departmentassets_review_escape($computer['name']) . " (#" . (int) $computer['id'] . ")</td>";
     echo "<td>" . plugin_departmentassets_review_escape(plugin_departmentassets_review_entity_leaf($computer['entities_id'])) . "</td>";
-    echo "<td>" . plugin_departmentassets_review_escape($link['itemtype']) . " (#" . (int) $linked['id'] . ") - " . plugin_departmentassets_review_escape($linked['name'])</td>";
+    echo "<td>" . plugin_departmentassets_review_escape($link['itemtype']) . " (#" . (int) $linked['id'] . ") - " . plugin_departmentassets_review_escape($linked['name']) . "</td>";
     echo "<td>" . plugin_departmentassets_review_escape(plugin_departmentassets_review_entity_leaf($linked['entities_id'])) . "</td>";
     echo "<td>" . plugin_departmentassets_review_escape($reviewStatus) . "</td></tr>";
 }
