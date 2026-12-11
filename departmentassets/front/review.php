@@ -174,7 +174,7 @@ $assetLabels = [];
 foreach ($preview['assets'] as $assetRow) {
     $assetLabels[$assetRow['itemtype'] . ':' . (int) $assetRow['id']] = $assetRow;
 }
-echo "<div class='card mb-3'><div class='card-header'><strong>Quan hệ máy tính – thiết bị ngoại vi</strong><span class='text-muted ms-2'>" . count($preview['links']) . " liên kết trong phạm vi có thể đọc</span></div><div class='scope-table-scroll' style='max-height:500px;overflow-y:auto;overflow-x:auto'><table class='table table-sm table-striped mb-0 scope-sortable'><thead><tr><th class='text-center' data-sortable-header tabindex='0' role='button'>Máy tính</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Entity máy tính</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Thiết bị liên kết</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Entity thiết bị</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Đánh giá</th></tr></thead><tbody>";
+echo "<div class='card mb-3'><div class='card-header'><button type='button' class='btn btn-link p-0 text-decoration-none text-body fw-semibold w-100 text-start' data-scope-collapse aria-expanded='true' aria-controls='scope-links-body'><strong>Quan hệ máy tính – thiết bị ngoại vi</strong><span class='text-muted ms-2'>" . count($preview['links']) . " liên kết trong phạm vi có thể đọc</span><span class='float-end' aria-hidden='true'>▾</span></button></div><div id='scope-links-body' class='scope-table-scroll' style='max-height:500px;overflow-y:auto;overflow-x:auto'><table class='table table-sm table-striped mb-0 scope-sortable'><thead><tr><th class='text-center' data-sortable-header tabindex='0' role='button'>Máy tính</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Entity máy tính</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Thiết bị liên kết</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Entity thiết bị</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Đánh giá</th></tr></thead><tbody>";
 if (!$preview['links']) {
     echo "<tr><td colspan='5' class='text-center text-muted'>Không có liên kết máy tính – thiết bị ngoại vi trong phạm vi này.</td></tr>";
 }
@@ -194,12 +194,12 @@ foreach ($preview['links'] as $link) {
         : (($computerExcluded || $linkedExcluded) ? 'Cùng Entity – có tài sản bị loại trừ' : 'Cùng Entity');
     echo "<tr><td>" . plugin_departmentassets_review_escape($computer['name']) . " (#" . (int) $computer['id'] . ")</td>";
     echo "<td>" . plugin_departmentassets_review_escape(plugin_departmentassets_review_entity_leaf($computer['entities_id'])) . "</td>";
-    echo "<td>" . plugin_departmentassets_review_escape($linked['name']) . " · " . plugin_departmentassets_review_escape($link['itemtype']) . " (#" . (int) $linked['id'] . ")</td>";
+    echo "<td>" . plugin_departmentassets_review_escape($link['itemtype']) . " (#" . (int) $linked['id'] . ") - " . plugin_departmentassets_review_escape($linked['name']) . "</td>";
     echo "<td>" . plugin_departmentassets_review_escape(plugin_departmentassets_review_entity_leaf($linked['entities_id'])) . "</td>";
     echo "<td>" . plugin_departmentassets_review_escape($reviewStatus) . "</td></tr>";
 }
 echo "</tbody></table></div></div>";
-echo "<div class='card mb-3'><div class='card-header'><strong>Tổng hợp theo Phòng ban</strong></div><div class='scope-table-scroll' style='max-height:500px;overflow-y:auto;overflow-x:auto'><table class='table table-striped mb-0 scope-sortable'><thead><tr><th class='text-center' data-sortable-header tabindex='0' role='button'>Phòng ban / Sheet dự kiến</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Tổng</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Đưa vào</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Loại trừ</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Không đọc được</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Thao tác</th></tr></thead><tbody>";
+echo "<div class='card mb-3'><div class='card-header'><button type='button' class='btn btn-link p-0 text-decoration-none text-body fw-semibold w-100 text-start' data-scope-collapse aria-expanded='true' aria-controls='scope-summary-body'><strong>Tổng hợp theo Phòng ban</strong><span class='float-end' aria-hidden='true'>▾</span></button></div><div id='scope-summary-body' class='scope-table-scroll' style='max-height:500px;overflow-y:auto;overflow-x:auto'><table class='table table-striped mb-0 scope-sortable'><thead><tr><th class='text-center' data-sortable-header tabindex='0' role='button'>Phòng ban / Sheet dự kiến</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Tổng</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Đưa vào</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Loại trừ</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Không đọc được</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Thao tác</th></tr></thead><tbody>";
 if (!$preview['entities']) {
     echo "<tr><td colspan='6' class='text-center text-muted'>Không có tài sản đọc được trong phạm vi hiện tại.</td></tr>";
 }
@@ -216,7 +216,7 @@ foreach ($preview['entities'] as $entityId => $entity) {
 }
 echo "</tbody></table></div></div>";
 
-echo "<div class='card mb-3'><div class='card-header'><strong>Chi tiết tài sản và phạm vi dự kiến</strong></div><div class='scope-table-scroll' style='max-height:500px;overflow-y:auto;overflow-x:auto'><table class='table table-sm table-striped mb-0 scope-sortable' style='min-width:1150px'><thead><tr><th class='text-center' data-sortable-header tabindex='0' role='button'>Entity gốc</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Loại tài sản</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Tên tài sản</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Serial</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Mã tài sản (ezBook)</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Phạm vi</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Lý do / thao tác</th></tr></thead><tbody>";
+echo "<div class='card mb-3'><div class='card-header'><button type='button' class='btn btn-link p-0 text-decoration-none text-body fw-semibold w-100 text-start' data-scope-collapse aria-expanded='true' aria-controls='scope-assets-body'><strong>Chi tiết tài sản và phạm vi dự kiến</strong><span class='float-end' aria-hidden='true'>▾</span></button></div><div id='scope-assets-body' class='scope-table-scroll' style='max-height:500px;overflow-y:auto;overflow-x:auto'><table class='table table-sm table-striped mb-0 scope-sortable' style='min-width:1150px'><thead><tr><th class='text-center' data-sortable-header tabindex='0' role='button'>Entity gốc</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Loại tài sản</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Tên tài sản</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Serial</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Mã tài sản (ezBook)</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Phạm vi</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Lý do / thao tác</th></tr></thead><tbody>";
 foreach ($preview['entities'] as $entityId => $entity) {
     foreach ($entity['items'] as $asset) {
         $key = $asset['itemtype'] . ':' . (int) $asset['id'];
@@ -277,6 +277,17 @@ echo <<<'JS'
     }
 
     document.addEventListener("click", function (event) {
+        var collapseButton = event.target.closest("button[data-scope-collapse]");
+        if (collapseButton) {
+            var targetId = collapseButton.getAttribute("aria-controls");
+            var target = targetId ? document.getElementById(targetId) : null;
+            if (target) {
+                target.hidden = !target.hidden;
+                collapseButton.setAttribute("aria-expanded", target.hidden ? "false" : "true");
+            }
+            return;
+        }
+
         var header = event.target.closest("th[data-sortable-header]");
         if (!header) return;
         var table = header.closest("table.scope-sortable");
