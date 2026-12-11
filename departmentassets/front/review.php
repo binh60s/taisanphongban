@@ -213,7 +213,7 @@ foreach ($computerNodes as $computerId => $node) {
     $computer = $node['asset'];
     $computerKey = 'Computer:' . (int) $computerId;
     $computerExcluded = isset($preview['excluded_assets'][$computerKey]) || isset($preview['excluded_sheets'][(int) $computer['entities_id']]);
-    echo "<details class='scope-tree-node' data-tree-key='computer-" . (int) $computerId . "' open><summary><strong>"
+    echo "<details class='scope-tree-node' data-tree-key='computer-" . (int) $computerId . "'><summary><strong>"
         . plugin_departmentassets_review_escape($computer['name']) . " - " . plugin_departmentassets_review_escape(plugin_departmentassets_review_entity_leaf($computer['entities_id']))
         . "</strong> <span class='text-muted'>(#" . (int) $computerId . ") · " . count($node['items']) . " thiết bị liên kết</span>"
         . ($computerExcluded ? " <span class='badge bg-secondary'>Máy tính đã loại trừ</span>" : "") . "</summary>";
@@ -233,7 +233,7 @@ foreach ($computerNodes as $computerId => $node) {
     echo "</details>";
 }
 if ($peripheralsLinkedOutsideScope) {
-    echo "<details class='scope-tree-node' data-tree-key='peripherals-outside-scope' open><summary><strong>Thiết bị có liên kết máy tính ngoài phạm vi rà soát</strong> <span class='text-muted'>(" . count($peripheralsLinkedOutsideScope) . ")</span></summary>";
+    echo "<details class='scope-tree-node' data-tree-key='peripherals-outside-scope'><summary><strong>Thiết bị có liên kết máy tính ngoài phạm vi rà soát</strong> <span class='text-muted'>(" . count($peripheralsLinkedOutsideScope) . ")</span></summary>";
     foreach ($peripheralsLinkedOutsideScope as $asset) {
         $key = $asset['itemtype'] . ':' . (int) $asset['id'];
         $excluded = isset($preview['excluded_assets'][$key]) || isset($preview['excluded_sheets'][(int) $asset['entities_id']]);
@@ -244,7 +244,7 @@ if ($peripheralsLinkedOutsideScope) {
     echo "</details>";
 }
 if ($unlinkedPeripherals) {
-    echo "<details class='scope-tree-node' data-tree-key='peripherals-unlinked' open><summary><strong>Thiết bị ngoại vi chưa có liên kết máy tính</strong> <span class='text-muted'>(" . count($unlinkedPeripherals) . ")</span></summary>";
+    echo "<details class='scope-tree-node' data-tree-key='peripherals-unlinked'><summary><strong>Thiết bị ngoại vi chưa có liên kết máy tính</strong> <span class='text-muted'>(" . count($unlinkedPeripherals) . ")</span></summary>";
     foreach ($unlinkedPeripherals as $asset) {
         $key = $asset['itemtype'] . ':' . (int) $asset['id'];
         $excluded = isset($preview['excluded_assets'][$key]) || isset($preview['excluded_sheets'][(int) $asset['entities_id']]);
@@ -263,13 +263,13 @@ foreach ($preview['entities'] as $entityId => $entity) {
     $sheetExcluded = isset($preview['excluded_sheets'][(int) $entityId]);
     $byType = [];
     foreach ($entity['items'] as $asset) $byType[$asset['itemtype']][] = $asset;
-    echo "<details class='scope-tree-node scope-asset-entity' data-tree-key='" . $entityKey . "' open><summary><strong>" . plugin_departmentassets_review_escape(plugin_departmentassets_review_entity_leaf($entityId))
+    echo "<details class='scope-tree-node scope-asset-entity' data-tree-key='" . $entityKey . "'><summary><strong>" . plugin_departmentassets_review_escape(plugin_departmentassets_review_entity_leaf($entityId))
         . "</strong> <span class='text-muted'>· " . count($entity['items']) . " tài sản · Đưa vào: " . (int) $entity['included'] . " · Loại trừ: " . (int) $entity['excluded'] . " · Không đọc được: " . (int) $entity['denied'] . "</span>"
         . ($sheetExcluded ? " <span class='badge bg-secondary'>Đã loại Sheet</span>" : "") . "</summary>";
     if ($sheetExcluded) echo "<div class='scope-tree-leaf text-muted'>Sheet đã bị loại: " . plugin_departmentassets_review_escape($preview['excluded_sheets'][(int) $entityId]['reason']) . ". Khôi phục Sheet ở bảng Tổng hợp theo Phòng ban để thao tác từng tài sản.</div>";
     foreach ($byType as $itemtype => $typeAssets) {
         $typeKey = $entityKey . '-type-' . preg_replace('/[^A-Za-z0-9_-]/', '-', $itemtype);
-        echo "<details class='scope-tree-node scope-asset-type' data-tree-key='" . plugin_departmentassets_review_escape($typeKey) . "' open><summary><strong>" . plugin_departmentassets_review_escape($itemtype) . "</strong> <span class='text-muted'>(" . count($typeAssets) . ")</span></summary>";
+        echo "<details class='scope-tree-node scope-asset-type' data-tree-key='" . plugin_departmentassets_review_escape($typeKey) . "'><summary><strong>" . plugin_departmentassets_review_escape($itemtype) . "</strong> <span class='text-muted'>(" . count($typeAssets) . ")</span></summary>";
         foreach ($typeAssets as $asset) {
             $key = $asset['itemtype'] . ':' . (int) $asset['id'];
             $excluded = $asset['is_excluded'] || $sheetExcluded;
@@ -318,7 +318,7 @@ if ($canSnapshot) {
 echo "</div></div></div>";
 echo "</div>";
 echo "<style>
-.scope-tree-body { padding: .5rem 1rem 1rem; overflow-x: auto; }
+.scope-tree-body { padding: .5rem 1rem 1rem; max-height: 500px; overflow-y: auto; overflow-x: auto; }
 .scope-tree-node { margin: .2rem 0; }
 .scope-tree-node > summary { cursor: pointer; padding: .45rem .35rem; border-radius: .25rem; }
 .scope-tree-node > summary:hover { background: rgba(127,127,127,.08); }
