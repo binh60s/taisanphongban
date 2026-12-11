@@ -187,10 +187,25 @@ foreach ($preview['links'] as $link) {
         $linkedAssetKeys[$linkedKey] = true;
     }
 }
+$allLinkedAssetKeys = [];
+if ($DB->tableExists('glpi_computers_items')) {
+    foreach ($DB->request([
+        'SELECT' => ['itemtype', 'items_id'],
+        'FROM' => 'glpi_computers_items',
+    ]) as $globalLink) {
+        $allLinkedAssetKeys[$globalLink['itemtype'] . ':' . (int) $globalLink['items_id']] = true;
+    }
+}
 $unlinkedPeripherals = [];
+$peripheralsLinkedOutsideScope = [];
 foreach ($preview['assets'] as $assetRow) {
     $key = $assetRow['itemtype'] . ':' . (int) $assetRow['id'];
-    if ($assetRow['itemtype'] !== 'Computer' && !isset($linkedAssetKeys[$key])) $unlinkedPeripherals[] = $assetRow;
+    if ($assetRow['itemtype'] === 'Computer' || isset($linkedAssetKeys[$key])) continue;
+    if (isset($allLinkedAssetKeys[$key])) {
+        $peripheralsLinkedOutsideScope[] = $assetRow;
+    } else {
+        $unlinkedPeripherals[] = $assetRow;
+    }
 }
 echo "<div class='card mb-3'><div class='card-header'><button type='button' class='btn btn-link p-0 text-decoration-none text-body fw-semibold w-100 text-start' data-scope-collapse aria-expanded='true' aria-controls='scope-links-body'><strong>Quan hệ máy tính – thiết bị ngoại vi</strong><span class='text-muted ms-2'>" . count($preview['links']) . " liên kết trong phạm vi có thể đọc</span><span class='float-end' aria-hidden='true'>▾</span></button></div><div id='scope-links-body' class='scope-tree-body'>";
 if (!$computerNodes && !$unlinkedPeripherals) echo "<div class='p-3 text-center text-muted'>Không có máy tính hoặc thiết bị ngoại vi trong phạm vi này.</div>";
@@ -214,6 +229,17 @@ foreach ($computerNodes as $computerId => $node) {
             . " <span class='text-muted'>· " . plugin_departmentassets_review_escape(plugin_departmentassets_review_entity_leaf($linked['entities_id'])) . "</span>"
             . ($linkedExcluded ? " <span class='badge bg-secondary'>Loại trừ</span>" : "")
             . " <span class='text-muted'>· " . plugin_departmentassets_review_escape($reviewStatus) . "</span></div>";
+    }
+    echo "</details>";
+}
+if ($peripheralsLinkedOutsideScope) {
+    echo "<details class='scope-tree-node' data-tree-key='peripherals-outside-scope' open><summary><strong>Thiết bị có liên kết máy tính ngoài phạm vi rà soát</strong> <span class='text-muted'>(" . count($peripheralsLinkedOutsideScope) . ")</span></summary>";
+    foreach ($peripheralsLinkedOutsideScope as $asset) {
+        $key = $asset['itemtype'] . ':' . (int) $asset['id'];
+        $excluded = isset($preview['excluded_assets'][$key]) || isset($preview['excluded_sheets'][(int) $asset['entities_id']]);
+        echo "<div class='scope-tree-leaf'><span>" . plugin_departmentassets_review_escape($asset['itemtype']) . " (#" . (int) $asset['id'] . ") - " . plugin_departmentassets_review_escape($asset['name']) . "</span>"
+            . " <span class='text-muted'>· " . plugin_departmentassets_review_escape(plugin_departmentassets_review_entity_leaf($asset['entities_id'])) . "</span>"
+            . ($excluded ? " <span class='badge bg-secondary'>Loại trừ</span>" : "") . "</div>";
     }
     echo "</details>";
 }
