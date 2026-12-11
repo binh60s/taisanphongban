@@ -12,6 +12,17 @@ function plugin_departmentassets_review_escape($value)
     return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+function plugin_departmentassets_review_entity_leaf($entityId)
+{
+    $name = html_entity_decode(
+        (string) Dropdown::getDropdownName('glpi_entities', (int) $entityId),
+        ENT_QUOTES | ENT_HTML5,
+        'UTF-8'
+    );
+    $parts = explode('>', $name);
+    return trim((string) end($parts));
+}
+
 $inventoryId = (int) ($_GET['id'] ?? $_POST['inventory_id'] ?? 0);
 $preview = PluginDepartmentassetsInventory::getDraftPreview($inventoryId);
 if (!$preview) {
@@ -163,7 +174,7 @@ $assetLabels = [];
 foreach ($preview['assets'] as $assetRow) {
     $assetLabels[$assetRow['itemtype'] . ':' . (int) $assetRow['id']] = $assetRow;
 }
-echo "<div class='card mb-3'><div class='card-header'><strong>Quan hệ máy tính – thiết bị ngoại vi</strong><span class='text-muted ms-2'>" . count($preview['links']) . " liên kết trong phạm vi có thể đọc</span></div><div class='table-responsive'><table class='table table-sm table-striped mb-0'><thead><tr><th>Máy tính</th><th>Entity máy tính</th><th>Thiết bị liên kết</th><th>Entity thiết bị</th><th>Đánh giá</th></tr></thead><tbody>";
+echo "<div class='card mb-3'><div class='card-header'><strong>Quan hệ máy tính – thiết bị ngoại vi</strong><span class='text-muted ms-2'>" . count($preview['links']) . " liên kết trong phạm vi có thể đọc</span></div><div class='scope-table-scroll' style='max-height:500px;overflow-y:auto;overflow-x:auto'><table class='table table-sm table-striped mb-0 scope-sortable'><thead><tr><th class='text-center' data-sortable-header tabindex='0' role='button'>Máy tính</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Entity máy tính</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Thiết bị liên kết</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Entity thiết bị</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Đánh giá</th></tr></thead><tbody>";
 if (!$preview['links']) {
     echo "<tr><td colspan='5' class='text-center text-muted'>Không có liên kết máy tính – thiết bị ngoại vi trong phạm vi này.</td></tr>";
 }
@@ -182,20 +193,20 @@ foreach ($preview['links'] as $link) {
         ? (($computerExcluded || $linkedExcluded) ? 'Khác Entity – đã loại trừ ít nhất một phía' : 'Khác Entity – cần xử lý')
         : (($computerExcluded || $linkedExcluded) ? 'Cùng Entity – có tài sản bị loại trừ' : 'Cùng Entity');
     echo "<tr><td>" . plugin_departmentassets_review_escape($computer['name']) . " (#" . (int) $computer['id'] . ")</td>";
-    echo "<td>" . plugin_departmentassets_review_escape(Dropdown::getDropdownName('glpi_entities', (int) $computer['entities_id'])) . "</td>";
+    echo "<td>" . plugin_departmentassets_review_escape(plugin_departmentassets_review_entity_leaf($computer['entities_id'])) . "</td>";
     echo "<td>" . plugin_departmentassets_review_escape($linked['name']) . " · " . plugin_departmentassets_review_escape($link['itemtype']) . " (#" . (int) $linked['id'] . ")</td>";
-    echo "<td>" . plugin_departmentassets_review_escape(Dropdown::getDropdownName('glpi_entities', (int) $linked['entities_id'])) . "</td>";
+    echo "<td>" . plugin_departmentassets_review_escape(plugin_departmentassets_review_entity_leaf($linked['entities_id'])) . "</td>";
     echo "<td>" . plugin_departmentassets_review_escape($reviewStatus) . "</td></tr>";
 }
 echo "</tbody></table></div></div>";
-echo "<div class='card mb-3'><div class='card-header'><strong>Tổng hợp theo Entity</strong></div><div class='table-responsive'><table class='table table-striped mb-0'><thead><tr><th>Entity / Sheet dự kiến</th><th class='text-end'>Tổng</th><th class='text-end'>Đưa vào</th><th class='text-end'>Loại trừ</th><th class='text-end'>Không đọc được</th><th>Thao tác</th></tr></thead><tbody>";
+echo "<div class='card mb-3'><div class='card-header'><strong>Tổng hợp theo Phòng ban</strong></div><div class='scope-table-scroll' style='max-height:500px;overflow-y:auto;overflow-x:auto'><table class='table table-striped mb-0 scope-sortable'><thead><tr><th class='text-center' data-sortable-header tabindex='0' role='button'>Phòng ban / Sheet dự kiến</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Tổng</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Đưa vào</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Loại trừ</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Không đọc được</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Thao tác</th></tr></thead><tbody>";
 if (!$preview['entities']) {
     echo "<tr><td colspan='6' class='text-center text-muted'>Không có tài sản đọc được trong phạm vi hiện tại.</td></tr>";
 }
 foreach ($preview['entities'] as $entityId => $entity) {
     $sheetExcluded = isset($preview['excluded_sheets'][$entityId]);
     $entityName = Dropdown::getDropdownName('glpi_entities', (int) $entityId);
-    echo "<tr><td><strong>" . plugin_departmentassets_review_escape($entityName) . "</strong>" . ($sheetExcluded ? " <span class='badge bg-secondary'>Đã loại Sheet</span><div class='text-muted'>" . plugin_departmentassets_review_escape($preview['excluded_sheets'][$entityId]['reason']) . "</div>" : "") . "</td><td class='text-end'>" . ((int) $entity['assets'] + (int) $entity['denied']) . "</td><td class='text-end'>" . (int) $entity['included'] . "</td><td class='text-end'>" . (int) $entity['excluded'] . "</td><td class='text-end'>" . (int) $entity['denied'] . "</td><td>";
+    echo "<tr><td><strong>" . plugin_departmentassets_review_escape(plugin_departmentassets_review_entity_leaf($entityId)) . "</strong>" . ($sheetExcluded ? " <span class='badge bg-secondary'>Đã loại Sheet</span><div class='text-muted'>" . plugin_departmentassets_review_escape($preview['excluded_sheets'][$entityId]['reason']) . "</div>" : "") . "</td><td class='text-end'>" . ((int) $entity['assets'] + (int) $entity['denied']) . "</td><td class='text-end'>" . (int) $entity['included'] . "</td><td class='text-end'>" . (int) $entity['excluded'] . "</td><td class='text-end'>" . (int) $entity['denied'] . "</td><td>";
     if ($sheetExcluded) {
         echo "<form method='post' class='d-inline' data-scope-ajax>" . Html::hidden('_glpi_csrf_token', ['value' => Session::getNewCSRFToken(true)]) . Html::hidden('inventory_id', ['value' => $inventoryId]) . Html::hidden('entities_id', ['value' => (int) $entityId]) . "<input type='hidden' name='reason' value='Khôi phục Sheet vào phạm vi Draft'><button class='btn btn-sm btn-outline-success' name='restore_sheet' value='1'>Khôi phục Sheet</button></form>";
     } else {
@@ -205,12 +216,12 @@ foreach ($preview['entities'] as $entityId => $entity) {
 }
 echo "</tbody></table></div></div>";
 
-echo "<div class='card mb-3'><div class='card-header'><strong>Chi tiết tài sản và phạm vi dự kiến</strong></div><div class='table-responsive'><table class='table table-sm table-striped mb-0' style='min-width:1150px'><thead><tr><th>Entity gốc</th><th>Loại tài sản</th><th>Tên tài sản</th><th>Serial</th><th>Mã tài sản (ezBook)</th><th>Phạm vi</th><th>Lý do / thao tác</th></tr></thead><tbody>";
+echo "<div class='card mb-3'><div class='card-header'><strong>Chi tiết tài sản và phạm vi dự kiến</strong></div><div class='scope-table-scroll' style='max-height:500px;overflow-y:auto;overflow-x:auto'><table class='table table-sm table-striped mb-0 scope-sortable' style='min-width:1150px'><thead><tr><th class='text-center' data-sortable-header tabindex='0' role='button'>Entity gốc</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Loại tài sản</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Tên tài sản</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Serial</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Mã tài sản (ezBook)</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Phạm vi</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Lý do / thao tác</th></tr></thead><tbody>";
 foreach ($preview['entities'] as $entityId => $entity) {
     foreach ($entity['items'] as $asset) {
         $key = $asset['itemtype'] . ':' . (int) $asset['id'];
         $excluded = $asset['is_excluded'] || isset($preview['excluded_sheets'][(int) $entityId]);
-        echo "<tr><td>" . plugin_departmentassets_review_escape(Dropdown::getDropdownName('glpi_entities', (int) $entityId)) . "</td><td>" . plugin_departmentassets_review_escape($asset['itemtype']) . "</td><td>" . plugin_departmentassets_review_escape($asset['name']) . "</td><td>" . plugin_departmentassets_review_escape($asset['serial'] ?: '—') . "</td><td>" . plugin_departmentassets_review_escape($asset['otherserial'] ?: '—') . "</td><td>" . ($excluded ? "<span class='text-muted'>Loại trừ</span>" : "<strong>Đưa vào</strong>") . "</td><td>";
+        echo "<tr><td>" . plugin_departmentassets_review_escape(plugin_departmentassets_review_entity_leaf($entityId)) . "</td><td>" . plugin_departmentassets_review_escape($asset['itemtype']) . "</td><td>" . plugin_departmentassets_review_escape($asset['name']) . "</td><td>" . plugin_departmentassets_review_escape($asset['serial'] ?: '—') . "</td><td>" . plugin_departmentassets_review_escape($asset['otherserial'] ?: '—') . "</td><td>" . ($excluded ? "<span class='text-muted'>Loại trừ</span>" : "<strong>Đưa vào</strong>") . "</td><td>";
         if (isset($preview['excluded_sheets'][(int) $entityId])) {
             echo "Sheet đã bị loại. Khôi phục Sheet để thao tác từng tài sản.";
         } elseif (isset($preview['excluded_assets'][$key])) {
@@ -241,6 +252,45 @@ echo <<<'JS'
         feedback.className = "alert alert-" + type + " mb-3";
         feedback.textContent = message;
     }
+
+    function sortTable(table, columnIndex, header) {
+        var tbody = table.tBodies[0];
+        if (!tbody) return;
+        var headers = Array.prototype.slice.call(table.tHead.rows[0].cells);
+        var ascending = header.getAttribute("aria-sort") !== "ascending";
+        headers.forEach(function (cell) { cell.removeAttribute("aria-sort"); });
+        header.setAttribute("aria-sort", ascending ? "ascending" : "descending");
+
+        var rows = Array.prototype.slice.call(tbody.rows).map(function (row, index) {
+            return { row: row, index: index, value: (row.cells[columnIndex] ? row.cells[columnIndex].textContent : "").trim() };
+        });
+        rows.sort(function (a, b) {
+            var an = a.value.replace(/[,\s]/g, "");
+            var bn = b.value.replace(/[,\s]/g, "");
+            var numeric = an !== "" && bn !== "" && !isNaN(Number(an)) && !isNaN(Number(bn));
+            var comparison = numeric
+                ? Number(an) - Number(bn)
+                : a.value.localeCompare(b.value, "vi", { numeric: true, sensitivity: "base" });
+            return (ascending ? comparison : -comparison) || (a.index - b.index);
+        });
+        rows.forEach(function (entry) { tbody.appendChild(entry.row); });
+    }
+
+    document.addEventListener("click", function (event) {
+        var header = event.target.closest("th[data-sortable-header]");
+        if (!header) return;
+        var table = header.closest("table.scope-sortable");
+        if (!table) return;
+        sortTable(table, header.cellIndex, header);
+    });
+
+    document.addEventListener("keydown", function (event) {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        var header = event.target.closest("th[data-sortable-header]");
+        if (!header) return;
+        event.preventDefault();
+        header.click();
+    });
 
     document.addEventListener("submit", async function (event) {
         var form = event.target;
