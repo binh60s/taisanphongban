@@ -231,7 +231,8 @@ if ($canSnapshot) {
 }
 echo "</div></div></div>";
 echo "</div>";
-echo "<script>
+echo <<<'JS'
+<script>
 (function () {
     var feedback = document.getElementById("scope-review-feedback");
 
@@ -292,6 +293,7 @@ echo "<script>
         }
     });
 })();
-</script>";
+</script>
+JS;
 echo "<br><br><br>";
 Html::footer();
