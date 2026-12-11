@@ -316,6 +316,16 @@ echo <<<'JS'
         feedback.textContent = message;
     }
 
+    document.addEventListener("click", function (event) {
+        var collapseButton = event.target.closest("button[data-scope-collapse]");
+        if (!collapseButton) return;
+        var targetId = collapseButton.getAttribute("aria-controls");
+        var target = targetId ? document.getElementById(targetId) : null;
+        if (!target) return;
+        target.hidden = !target.hidden;
+        collapseButton.setAttribute("aria-expanded", target.hidden ? "false" : "true");
+    });
+
     document.addEventListener("submit", async function (event) {
         var form = event.target;
         if (!(form instanceof HTMLFormElement) || !form.hasAttribute("data-scope-ajax")) return;
