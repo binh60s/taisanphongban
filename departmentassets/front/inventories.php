@@ -6,7 +6,8 @@ global $DB, $CFG_GLPI;
 
 function plugin_departmentassets_inventory_escape($value)
 {
-    return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $value = html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
 // Quản lý đợt và phân công Sheet yêu cầu quyền cấu hình GLPI.
