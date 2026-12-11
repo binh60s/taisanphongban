@@ -363,6 +363,9 @@ echo <<<'JS'
             var targetKeys = [];
             if (form.dataset.treeTargetKey) {
                 targetKeys.push(form.dataset.treeTargetKey);
+                if (form.dataset.treeTargetKey.indexOf("-type-") !== -1) {
+                    targetKeys.push(form.dataset.treeTargetKey.split("-type-")[0]);
+                }
             } else {
                 var parentNode = form.closest("details[data-tree-key]");
                 while (parentNode) {
@@ -373,6 +376,26 @@ echo <<<'JS'
             nextContent.querySelectorAll("details[data-tree-key]").forEach(function (node) {
                 node.open = targetKeys.indexOf(node.dataset.treeKey) !== -1;
             });
+            var sectionStates = {};
+            currentContent.querySelectorAll("button[data-scope-collapse]").forEach(function (button) {
+                var targetId = button.getAttribute("aria-controls");
+                sectionStates[targetId] = button.getAttribute("aria-expanded") === "true";
+            });
+            nextContent.querySelectorAll("button[data-scope-collapse]").forEach(function (button) {
+                var targetId = button.getAttribute("aria-controls");
+                var target = targetId ? nextContent.querySelector("#" + targetId) : null;
+                var expanded = Object.prototype.hasOwnProperty.call(sectionStates, targetId)
+                    ? sectionStates[targetId]
+                    : true;
+                if (target) target.hidden = !expanded;
+                button.setAttribute("aria-expanded", expanded ? "true" : "false");
+            });
+            if (targetKeys.length && targetKeys[0].indexOf("asset-entity-") === 0) {
+                var assetsSection = nextContent.querySelector("#scope-assets-body");
+                var assetsButton = nextContent.querySelector('button[data-scope-collapse][aria-controls="scope-assets-body"]');
+                if (assetsSection) assetsSection.hidden = false;
+                if (assetsButton) assetsButton.setAttribute("aria-expanded", "true");
+            }
             var pageScrollY = window.scrollY;
             currentContent.replaceWith(nextContent);
             window.scrollTo(window.scrollX, pageScrollY);
