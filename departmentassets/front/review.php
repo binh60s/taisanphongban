@@ -219,7 +219,7 @@ foreach ($preview['entities'] as $entityId => $entity) {
 echo "</tbody></table></div></div>";
 
 echo "<br/><br/>";
-echo "<div class='card mb-3'><div class='card-header'><button type='button' class='btn btn-link p-0 text-decoration-none text-body fw-semibold w-100 text-start' data-scope-collapse aria-expanded='true' aria-controls='scope-summary-body'><strong>Tổng hợp theo Phòng ban</strong><span class='float-end' aria-hidden='true'>▾</span></button></div><div id='scope-summary-body' class='scope-table-scroll' style='max-height:500px;overflow-y:auto;overflow-x:auto'><table class='table table-striped mb-0 scope-sortable'><thead><tr><th class='text-center' data-sortable-header tabindex='0' role='button'>Phòng ban / Sheet dự kiến</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Tổng</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Đưa vào</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Loại trừ</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Không đọc được</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Thao tác</th></tr></thead><tbody>";
+echo "<div class='card mb-3'><div class='card-header'><button type='button' class='btn btn-link p-0 text-decoration-none text-body fw-semibold w-100 text-start' data-scope-collapse aria-expanded='true' aria-controls='scope-summary-body'><strong>Tổng hợp theo Phòng ban</strong><span class='float-end' aria-hidden='true'>▾</span></button></div><div id='scope-summary-body' class='scope-table-scroll' style='overflow-x:auto'><table class='table table-striped mb-0 scope-sortable'><thead><tr><th class='text-center' data-sortable-header tabindex='0' role='button'>Phòng ban / Sheet dự kiến</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Tổng</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Đưa vào</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Loại trừ</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Không đọc được</th><th class='text-center' data-sortable-header tabindex='0' role='button'>Thao tác</th></tr></thead><tbody>";
 if (!$preview['entities']) {
     echo "<tr><td colspan='6' class='text-center text-muted'>Không có tài sản đọc được trong phạm vi hiện tại.</td></tr>";
 }
@@ -347,7 +347,34 @@ echo <<<'JS'
             if (!nextContent || !currentContent) {
                 throw new Error("Không tìm thấy vùng dữ liệu để cập nhật.");
             }
+
+            // Preserve collapsed/expanded table states and current reading position.
+            var collapseStates = {};
+            var currentBodies = currentContent.querySelectorAll(".scope-table-scroll[id]");
+            currentBodies.forEach(function (body) {
+                var button = currentContent.querySelector('button[data-scope-collapse][aria-controls="' + body.id + '"]');
+                if (button) collapseStates[body.id] = button.getAttribute("aria-expanded") === "true";
+            });
+            var scrollPositions = {};
+            currentBodies.forEach(function (body) {
+                scrollPositions[body.id] = body.scrollTop;
+            });
+            var pageScrollY = window.scrollY;
+
+            nextContent.querySelectorAll(".scope-table-scroll[id]").forEach(function (body) {
+                var expanded = Object.prototype.hasOwnProperty.call(collapseStates, body.id)
+                    ? collapseStates[body.id]
+                    : true;
+                body.hidden = !expanded;
+                var button = nextContent.querySelector('button[data-scope-collapse][aria-controls="' + body.id + '"]');
+                if (button) button.setAttribute("aria-expanded", expanded ? "true" : "false");
+                if (Object.prototype.hasOwnProperty.call(scrollPositions, body.id)) {
+                    body.scrollTop = scrollPositions[body.id];
+                }
+            });
+
             currentContent.replaceWith(nextContent);
+            window.scrollTo(window.scrollX, pageScrollY);
             showFeedback(result.message || "Đã cập nhật phạm vi.", "success");
         } catch (error) {
             showFeedback(error.message || "Có lỗi khi cập nhật phạm vi.", "danger");
